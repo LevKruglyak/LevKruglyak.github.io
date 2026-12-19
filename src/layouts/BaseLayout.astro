@@ -1,0 +1,117 @@
+---
+import 'katex/dist/katex.min.css';
+import '../styles/global.css';
+import { getSiteConfig } from '../lib/content';
+
+interface Props {
+  title?: string;
+  current: 'about' | 'blog' | 'papers' | 'projects' | 'cv' | 'gallery';
+  showBanner?: boolean;
+  wide?: boolean;
+  footerRight?: string;
+  footerRightUrl?: string;
+}
+
+const site = getSiteConfig();
+const {
+  title,
+  current,
+  showBanner = false,
+  wide = false,
+  footerRight = site.location,
+  footerRightUrl,
+} = Astro.props;
+const pageTitle = title ? `${title} — ${site.name}` : site.name;
+---
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{pageTitle}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap"
+    rel="stylesheet"
+  />
+</head>
+<body>
+  <div class={wide ? 'wrapper is-wide' : 'wrapper'}>
+    {showBanner && site.banner && (
+      <figure class="banner">
+        <img src={site.banner.image} alt={site.banner.alt} />
+      </figure>
+    )}
+
+    <header class="site-header">
+      <h1 class="site-title"><a href="/">{site.name}</a></h1>
+      {site.tagline && <p class="site-tagline">{site.tagline}</p>}
+      <nav class="top-nav">
+        <a class={current === 'about' ? 'current' : ''} href="/">About</a>
+        <a class={current === 'blog' ? 'current' : ''} href="/blog">Blog</a>
+        <a class={current === 'papers' ? 'current' : ''} href="/papers">Papers</a>
+        <a class={current === 'projects' ? 'current' : ''} href="/projects">Projects</a>
+        <a class={current === 'cv' ? 'current' : ''} href="/cv">CV</a>
+        <a class={current === 'gallery' ? 'current' : ''} href="/gallery">Gallery</a>
+      </nav>
+    </header>
+
+    <slot />
+
+    <footer class="site-footer">
+      <span class="footer-id">
+        {site.name}
+        {footerRight && (
+          <>
+            <span class="footer-sep">&middot;</span>
+            {footerRightUrl ? (
+              <a href={footerRightUrl} target="_blank" rel="noopener">{footerRight}</a>
+            ) : (
+              <span>{footerRight}</span>
+            )}
+          </>
+        )}
+      </span>
+      {site.links.length > 0 && (
+        <nav class="footer-links" aria-label="Links">
+          {site.links.map((lk, idx) => (
+            <>
+              {idx > 0 && <span class="footer-sep">&middot;</span>}
+              <a
+                href={lk.url}
+                target={lk.url.startsWith('http') ? '_blank' : undefined}
+                rel={lk.url.startsWith('http') ? 'noopener' : undefined}
+              >
+                {lk.label}
+              </a>
+            </>
+          ))}
+        </nav>
+      )}
+    </footer>
+  </div>
+
+  <script>
+    document.querySelectorAll('pre.astro-code').forEach((pre) => {
+      if (pre.parentElement?.classList.contains('code-wrapper')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'code-wrapper';
+      pre.parentNode?.insertBefore(wrap, pre);
+      wrap.appendChild(pre);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'copy-code-btn';
+      btn.textContent = 'Copy';
+      btn.addEventListener('click', () => {
+        navigator.clipboard?.writeText(pre.textContent || '');
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+      });
+      wrap.appendChild(btn);
+    });
+  </script>
+</body>
+</html>

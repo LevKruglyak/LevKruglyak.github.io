@@ -1,0 +1,41 @@
+name: Lev Kruglyak
+location: San Francisco Bay Area
+
+# Optional panoramic banner on the About page
+# banner:
+#   image: /images/coast-ridge.jpg
+#   alt: Coastal ridge near San Francisco
+
+aboutPhoto:
+  image: /images/about-lev.jpg
+  alt: Lev Kruglyak
+
+homePhotos:
+  - image: /images/about-mountains.jpg
+    caption: Chrinnenhorn Peak
+    alt: Chrinnenhorn Peak
+  - image: /images/about-paragliding.jpg
+    caption: Landing after one of my first flights
+    alt: Landing after one of my first flights
+
+sidebarAbout: >-
+  Software engineer on NVIDIA Math Libraries (GPU compression, numerical linear algebra, Lean).
+  M.A./B.A. in Math, Harvard ’25. Away from a computer I’m usually paragliding or backpacking in the Sierra.
+
+links:
+  - label: GitHub
+    url: https://github.com/LevKruglyak
+  - label: Google Scholar
+    url: https://scholar.google.com/citations?q=Lev+Kruglyak
+  - label: ORCID
+    url: https://orcid.org/0009-0008-2965-512X
+  - label: LinkedIn
+    url: https://www.linkedin.com/in/lev-kruglyak
+  - label: Email
+    url: mailto:lev.kruglyak2014@gmail.com
+
+blogroll:
+  - label: What’s new (T. Tao)
+    url: https://terrytao.wordpress.com/
+  - label: FloatLib
+    url: https://lean-dojo.github.io/FloatLib/

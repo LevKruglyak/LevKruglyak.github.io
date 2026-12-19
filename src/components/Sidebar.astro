@@ -1,0 +1,96 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { getSiteConfig, renderInlineMarkdown } from '../lib/content';
+
+interface Props {
+  posts: CollectionEntry<'blog'>[];
+  interactiveTags?: boolean;
+}
+
+const site = getSiteConfig();
+const { posts, interactiveTags = false } = Astro.props;
+
+const tagCounts = new Map<string, number>();
+for (const p of posts) {
+  for (const t of p.data.tags) {
+    tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+  }
+}
+const sortedTags = Array.from(tagCounts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+---
+
+<aside class="sidebar">
+  <section>
+    <h2>About</h2>
+    <p set:html={renderInlineMarkdown(site.sidebarAbout)} />
+    <p><a href="/">More about me &rarr;</a></p>
+  </section>
+
+  {posts.length > 0 && (
+    <section>
+      <h2>Recent Posts</h2>
+      <ul>
+        {posts.slice(0, 8).map((p) => (
+          <li><a href={`/blog/${p.id}`}>{p.data.title}</a></li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {sortedTags.length > 0 && (
+    <section>
+      <h2>Tags</h2>
+      <div class="sidebar-tags">
+        {interactiveTags ? (
+          <>
+            <button class="tag-pill tag-btn is-active" data-tag="all" type="button">
+              All ({posts.length})
+            </button>
+            {sortedTags.map(([tag, count]) => (
+              <button
+                class="tag-pill tag-btn"
+                data-tag={tag}
+                data-color={tag.toLowerCase()}
+                type="button"
+              >
+                {tag} ({count})
+              </button>
+            ))}
+          </>
+        ) : (
+          sortedTags.map(([tag, count]) => (
+            <a
+              class="tag-pill"
+              href={`/blog#tag=${encodeURIComponent(tag)}`}
+              data-color={tag.toLowerCase()}
+            >
+              {tag} ({count})
+            </a>
+          ))
+        )}
+      </div>
+    </section>
+  )}
+
+  {site.links.length > 0 && (
+    <section>
+      <h2>Links</h2>
+      <ul>
+        {site.links.map((lk) => (
+          <li><a href={lk.url}>{lk.label}</a></li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {site.blogroll.length > 0 && (
+    <section>
+      <h2>Blogroll</h2>
+      <ul>
+        {site.blogroll.map((lk) => (
+          <li><a href={lk.url}>{lk.label}</a></li>
+        ))}
+      </ul>
+    </section>
+  )}
+</aside>

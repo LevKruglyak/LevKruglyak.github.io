@@ -1,0 +1,51 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getPapers, renderInlineMarkdown } from '../lib/content';
+
+const { description, items: papers } = getPapers();
+---
+
+<BaseLayout title="Papers" current="papers">
+  <main class="content">
+    <h2 style="margin-top:0">Papers</h2>
+    {description && (
+      <p class="page-desc" set:html={renderInlineMarkdown(description)} />
+    )}
+    <ul class="paper-list">
+      {papers.map((paper) => (
+        <li class={paper.image ? 'has-thumb' : undefined}>
+          {paper.image && (
+            <div class="item-thumb">
+              <img src={paper.image} alt={paper.alt || paper.title} loading="lazy" decoding="async" />
+            </div>
+          )}
+          <div>
+            <div class="paper-title">{paper.title}</div>
+            <div class="paper-authors" set:html={renderInlineMarkdown(paper.authors)} />
+            <div class="paper-venue">
+              <span>{paper.venue}</span>
+              {paper.links && paper.links.length > 0 && (
+                <span class="item-links is-inline">
+                  <span class="link-sep">&middot;</span>
+                  {paper.links.map((lk, idx) => (
+                    <>
+                      {idx > 0 && <span>/</span>}
+                      <a
+                        href={lk.url}
+                        target={lk.url.startsWith('http') ? '_blank' : undefined}
+                        rel={lk.url.startsWith('http') ? 'noopener' : undefined}
+                      >
+                        {lk.label}
+                      </a>
+                    </>
+                  ))}
+                </span>
+              )}
+            </div>
+            <p class="paper-summary">{paper.summary}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </main>
+</BaseLayout>

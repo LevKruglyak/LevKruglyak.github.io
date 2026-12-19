@@ -1,0 +1,208 @@
+# Curriculum Vitae — edit directly here (no HTML/.astro editing needed).
+# Markdown links [text](url), `code`, **bold**, and *italic* work in any field.
+
+sections:
+  - heading: Education
+    entries:
+      - title: Harvard University
+        period: 2021 – 2025
+        subtitle: Concurrent M.A./B.A. in Mathematics, Computer Science Minor
+        bullets:
+          - "Thesis: [*Geometry, Topology, and Exotic Spheres*](https://live-hu-math.pantheonsite.io/wp-content/uploads/Lev-Kruglyak-Thesis.pdf) ([GitHub](https://github.com/LevKruglyak/harvard-thesis)), advised by Prof. Mike Hopkins."
+          - John Harvard Scholar; Friends of the Math Department Lecture Prize.
+      - title: MIT PRIMES
+        period: "2019"
+        subtitle: Year-long research program in representation theory, advised by Prof. Pavel Etingof
+      - title: Ross Mathematics Program
+        period: 2018 – 2020
+        subtitle: Student (2018), Junior Counselor (2019), Counselor (2020)
+
+  - heading: Graduate Coursework
+    compact: true
+    entries:
+      - tag: CS
+        code: CS 2050
+        title: High Performance Computing
+        subtitle: Chuck Witt
+        period: Spring 2025
+        links:
+          - label: 2D Structure Formation Simulator (GitHub)
+            url: https://github.com/LevKruglyak/2D-Structure-Formation-Simulator
+      - tag: Physics
+        code: Phys 212
+        title: Cosmology
+        subtitle: Cora Dvorkin
+        period: Spring 2025
+        links:
+          - label: BAO Constraints w/ Cobaya MCMC (GitHub)
+            url: https://github.com/LevKruglyak/physics212-final-project
+      - tag: Math
+        code: Math 222
+        title: Lie Groups & Lie Algebras
+        subtitle: Dan Freed
+        period: Spring 2025
+      - tag: Math
+        code: Math 212
+        title: Real Analysis
+        subtitle: Cliff Taubes
+        period: Spring 2025
+      - tag: Math
+        code: Math 230a
+        title: Differential Geometry
+        subtitle: Dan Freed
+        period: Fall 2024
+      - tag: Math
+        code: Math 213b
+        title: Riemann Surfaces
+        subtitle: Peter Kronheimer
+        period: Spring 2024
+      - tag: Math
+        code: Math 213a
+        title: Complex Analysis
+        subtitle: Curtis McMullen
+        period: Fall 2023
+      - tag: Math
+        code: Math 262a
+        title: Quantum Theory from a Geometric Viewpoint I
+        subtitle: Dan Freed
+        period: Fall 2023
+      - tag: Math
+        code: Math 293x
+        title: Topological Modular Forms
+        subtitle: Stephen McKean
+        period: Fall 2023
+      - tag: Math
+        code: Stat 210
+        title: Probability I
+        subtitle: Joe Blitzstein
+        period: Fall 2023
+      - tag: Math
+        code: Math 231b
+        title: Advanced Algebraic Topology
+        subtitle: Andy Senger
+        period: Spring 2023
+      - tag: CS
+        code: CS 265
+        title: Big Data Systems
+        subtitle: Stratos Idreos
+        period: Spring 2023
+        links:
+          - label: Limousine (GitHub)
+            url: https://github.com/LevKruglyak/limousine
+      - tag: Math
+        code: Math 231a
+        title: Algebraic Topology
+        subtitle: Andy Senger
+        period: Fall 2022
+
+  - heading: Undergraduate Coursework
+    compact: true
+    entries:
+      - tag: Physics
+        code: Astron 140
+        title: General Relativity
+        subtitle: Xingang Chen
+        period: Fall 2024
+      - tag: CS
+        code: CS 181
+        title: Machine Learning
+        subtitle: David Alvarez-Melis, Yilun Du
+        period: Spring 2024
+      - tag: Math
+        code: Math 132
+        title: Differential Topology
+        subtitle: Mike Hopkins
+        period: Spring 2023
+      - tag: CS
+        code: CS 165
+        title: Data Systems
+        subtitle: Stratos Idreos
+        period: Fall 2022
+      - tag: Math
+        code: Math 114
+        title: Functional Analysis
+        subtitle: Horng-Tzer Yau
+        period: Fall 2022
+      - tag: CS
+        code: CS 124
+        title: Algorithms & Data Structures
+        subtitle: Adam Hesterberg
+        period: Spring 2022
+      - tag: Math
+        code: Math 137
+        title: Algebraic Curves
+        subtitle: Fabian Gundlach
+        period: Spring 2022
+      - tag: Math
+        code: Math 129
+        title: Number Fields
+        subtitle: Barry Mazur
+        period: Spring 2022
+      - tag: Math
+        code: Math 55b
+        title: Honors Real & Complex Analysis
+        subtitle: Denis Auroux
+        period: Spring 2022
+      - tag: Math
+        code: Math 55a
+        title: Honors Abstract & Linear Algebra
+        subtitle: Denis Auroux
+        period: Fall 2021
+      - tag: CS
+        code: CS 61
+        title: Systems Programming
+        subtitle: Eddie Kohler
+        period: Fall 2021
+
+  - heading: Teaching
+    compact: true
+    entries:
+      - title: Head TF, Graduate Algebraic Topology
+        code: Math 231a
+        subtitle: Prof. Hana Jia Kong
+        period: Fall 2023
+      - title: TF, Honors Real & Complex Analysis
+        code: Math 55b
+        subtitle: Prof. Joe Harris
+        period: Spring 2023
+      - title: TF, Honors Abstract & Linear Algebra
+        code: Math 55a
+        subtitle: Prof. Joe Harris
+        period: Fall 2022
+      - title: Counselor, Ross Mathematics Program
+        period: "2020"
+      - title: Junior Counselor, Ross Mathematics Program
+        period: "2019"
+
+  - heading: Experience
+    entries:
+      - title: Software Engineer, NVIDIA Math Libraries
+        period: Sep 2025 – Present
+        subtitle: GPU compression (`nvTIFF`, `nvCOMP`, `nvImageCodec`), numerical linear algebra, and Lean formal verification.
+      - title: Software Engineer Intern, NVIDIA Math Libraries
+        period: Summer 2024
+        subtitle: Core features and optimizations for `nvTIFF`.
+      - title: Undergraduate Researcher, Harvard DASLab
+        period: 2023 – 2024
+        subtitle: Rust procedural-macro codegen for self-designing storage engines (*Limousine*, SIGMOD 2024).
+      - title: Embedded Software Developer, jNet Secure
+        period: Summer 2023
+        subtitle: Cryptographic primitives for an embedded SmartCard OS.
+
+  - heading: Awards & Honors
+    compact: true
+    entries:
+      - title: Friends Prize
+        subtitle: Harvard University
+        period: "2025"
+      - title: John Harvard Scholar
+        subtitle: Harvard University
+        period: 2022 – 2023
+      - title: Davidson Fellows Scholarship ($25,000)
+        subtitle: Research on rational Cherednik algebras
+        period: "2020"
+      - title: MAA Undergraduate Poster Session, Honorable Mention
+        period: "2020"
+      - title: Regeneron STS Semifinalist
+        subtitle: Research on rational Cherednik algebras
+        period: "2019"

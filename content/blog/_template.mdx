@@ -1,0 +1,78 @@
+---
+title: Mixed-Precision SVD via Iterative Refinement
+date: 2026-11-12
+tags: [Math, GPUs]
+summary: Computing a double-precision singular value decomposition on a modern GPU is mostly bottlenecked by memory traffic and scalar FP64 throughput. By starting from an FP32 SVD, Ogita–Aishima iterative refinement restores full double precision with GEMMs.
+draft: true
+---
+
+import SvdRefinement from '@components/SvdRefinement.astro';
+
+Computing a double-precision singular value decomposition $A = U \Sigma V^T$ for $A \in \R^{m \times n}$ on a modern GPU is mostly bottlenecked by memory traffic and scalar FP64 throughput during bidiagonalization. Meanwhile, FP32 and Tensor Core matrix multiplication (`GEMM`) are dramatically faster.
+
+The basic idea behind Ogita–Aishima iterative refinement[^1] is straightforward: compute an approximate SVD in single precision first, cast the factors up to double precision, and polish them with a few `GEMM`-heavy iterations.
+
+## The refinement step
+
+Suppose we already have approximate orthogonal factors $\hat{U} \in \R^{m \times n}$ and $\hat{V} \in \R^{n \times n}$ from an FP32 SVD, so that $\norm{I - \hat{U}^T \hat{U}}_2 = O(\varepsilon_{32})$. We form three residual matrices in FP64:
+
+$$
+\begin{aligned}
+R &= I - \hat{U}^T \hat{U}, \\
+S &= I - \hat{V}^T \hat{V}, \\
+T &= \hat{U}^T A \hat{V}.
+\end{aligned}
+$$
+
+Notice that computing $R$, $S$, and $T$ is just matrix multiplication. We then look for small correction matrices $E, F \in \R^{n \times n}$ such that
+
+$$
+U_{\text{new}} = \hat{U}(I + E), \qquad V_{\text{new}} = \hat{V}(I + F)
+$$
+
+are closer to orthogonal and make $U_{\text{new}}^T A V_{\text{new}}$ diagonal to second order. Dropping quadratic terms in $E$ and $F$ decouples the problem into independent $2 \times 2$ linear systems for each pair $(i, j)$ with $i \neq j$:
+
+$$
+\begin{equation}
+\begin{pmatrix} \sigma_j & \sigma_i \\ \sigma_i & \sigma_j \end{pmatrix}
+\begin{pmatrix} e_{ij} \\ f_{ij} \end{pmatrix}
+=
+\begin{pmatrix} t_{ij} - \sigma_j r_{ij} \\ t_{ji} - \sigma_i s_{ij} \end{pmatrix}.
+\end{equation}
+$$
+
+:::theorem[Quadratic convergence]{#thm-quad}
+If the singular values $\sigma_1 > \sigma_2 > \dots > \sigma_n > 0$ are well-separated relative to the initial error $\epsilon = \max(\norm{E}_2, \norm{F}_2)$, then one refinement iteration reduces both the orthogonality defect and the off-diagonal residual to $O(\epsilon^2)$.
+:::
+
+:::proof
+Expanding $(I + E)^T \hat{U}^T \hat{U} (I + E) = I - R + E + E^T + O(\epsilon^2)$, choosing the symmetric part $E + E^T = R$ eliminates all first-order orthogonality error. Similarly, the off-diagonal entries of $(I + E)^T T (I + F)$ vanish to first order whenever the $2 \times 2$ systems above are solved, leaving only $O(\epsilon^2)$ remainder terms.
+:::
+
+Starting from FP32 accuracy ($\epsilon \approx 10^{-7}$), two iterations are usually enough to hit FP64 machine precision ($\approx 2.2 \times 10^{-16}$). You can step through how condition number $\kappa(A)$ affects convergence below:
+
+<SvdRefinement />
+
+## What the code actually looks like
+
+Most of the wall-clock time sits inside three `dgemm` calls, with a lightweight elementwise kernel in the middle to solve the $2 \times 2$ systems:
+
+```cpp
+// One Ogita-Aishima refinement pass (simplified)
+template <typename Real>
+void refine_svd_step(const Matrix<Real>& A, Matrix<Real>& U, Matrix<Real>& V,
+                     const Vector<Real>& sigma) {
+  auto R = eye(n) - gemm(U.T(), U);             // orthogonality defect in U
+  auto S = eye(n) - gemm(V.T(), V);             // orthogonality defect in V
+  auto T = gemm(gemm(U.T(), A), V);             // nearly diagonal in FP64
+
+  solve_2x2_corrections<<<grid, block>>>(R, S, T, E, F, sigma);
+
+  U = gemm(U, eye(n) + E);
+  V = gemm(V, eye(n) + F);
+}
+```
+
+The main subtlety in practice is handling clustered or nearly equal singular values, where $\sigma_i^2 - \sigma_j^2$ becomes tiny and naive division blows up. In those blocks you have to fall back to a small local eigensolve or damp the update before multiplying back into $\hat{U}$ and $\hat{V}$.
+
+[^1]: T. Ogita and K. Aishima, *Iterative refinement for singular value decomposition based on matrix multiplication*, J. Comput. Appl. Math. (2020).

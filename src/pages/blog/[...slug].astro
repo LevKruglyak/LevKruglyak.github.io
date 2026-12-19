@@ -1,0 +1,53 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Sidebar from '../../components/Sidebar.astro';
+
+export async function getStaticPaths() {
+  const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+  );
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post, posts },
+  }));
+}
+
+const { post, posts } = Astro.props;
+const { Content } = await render(post);
+
+function formatDate(d: Date) {
+  return d.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+---
+
+<BaseLayout title={post.data.title} current="blog">
+  <div class="layout">
+    <main class="content">
+      <article class="post">
+        <h1 class="post-title">{post.data.title}</h1>
+        <p class="post-meta">
+          <span>{formatDate(post.data.date)}</span>
+          {post.data.tags.map((tag) => (
+            <a
+              class="tag-pill tag-link"
+              href={`/blog#tag=${encodeURIComponent(tag)}`}
+              data-color={tag.toLowerCase()}
+            >
+              {tag}
+            </a>
+          ))}
+        </p>
+        <Content />
+      </article>
+      <p class="read-more"><a href="/blog">&larr; Back to all posts</a></p>
+    </main>
+
+    <Sidebar posts={posts} interactiveTags={false} />
+  </div>
+</BaseLayout>

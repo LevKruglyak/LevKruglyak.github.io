@@ -1,0 +1,53 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getCV, renderInlineMarkdown } from '../lib/content';
+
+const cv = getCV();
+---
+
+<BaseLayout title="CV" current="cv">
+  <main class="content">
+    {cv.sections.map((sec) => (
+      <section class="cv-section">
+        <h2>{sec.heading}</h2>
+        <ul class={sec.compact ? 'cv-list is-compact' : 'cv-list'}>
+          {sec.entries.map((entry) => (
+            <li class="cv-item">
+              <div class="cv-row">
+                <span class="cv-title-wrap">
+                  <span class="cv-title" set:html={renderInlineMarkdown(entry.title)} />
+                  {entry.tag && (
+                    <span class="tag-pill" data-tag={entry.tag.toLowerCase()}>{entry.tag}</span>
+                  )}
+                </span>
+                {(entry.code || entry.period) && (
+                  <span class="cv-period">
+                    {entry.code && <span>{entry.code}</span>}
+                    {entry.code && entry.period && <span class="cv-dot">&middot;</span>}
+                    {entry.period && <span>{entry.period}</span>}
+                  </span>
+                )}
+              </div>
+              {(entry.subtitle || (entry.links && entry.links.length > 0)) && (
+                <div class="cv-sub">
+                  {entry.subtitle && <Fragment set:html={renderInlineMarkdown(entry.subtitle)} />}
+                  {entry.links && entry.links.map((lk) => (
+                    <>
+                      {entry.subtitle && <span class="cv-dot">&middot;</span>}
+                      <a href={lk.url} target="_blank" rel="noopener">{lk.label}</a>
+                    </>
+                  ))}
+                </div>
+              )}
+              {entry.bullets && entry.bullets.length > 0 && (
+                <ul class="cv-bullets">
+                  {entry.bullets.map((b) => <li set:html={renderInlineMarkdown(b)} />)}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </main>
+</BaseLayout>

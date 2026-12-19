@@ -1,0 +1,130 @@
+---
+// Example drop-in interactive widget for MDX technical posts.
+// Styled to match the understated academic Tarski aesthetic.
+---
+
+<div class="interactive-box" data-svd-widget>
+  <div class="interactive-head">
+    <span class="interactive-title">Interactive: Ogita–Aishima FP32 &rarr; FP64 residual convergence</span>
+  </div>
+
+  <div class="interactive-controls">
+    <button type="button" class="is-active" data-step="0">FP32 init</button>
+    <button type="button" data-step="1">Iter 1</button>
+    <button type="button" data-step="2">Iter 2</button>
+    <button type="button" data-step="3">Iter 3</button>
+    <label>
+      &kappa;(A) = 10<sup data-cond-label>3</sup>
+      <input type="range" min="1" max="5" step="1" value="3" data-cond-slider />
+    </label>
+  </div>
+
+  <div class="interactive-svg-wrap">
+    <svg viewBox="0 0 580 185" style="width:100%;height:auto;display:block" data-svd-svg></svg>
+  </div>
+
+  <div class="interactive-readout">
+    <span>Orthogonality &#8214;I &minus; U&#7488;U&#8214;: <strong data-m-ortho>1.2e-7</strong></span>
+    <span>Residual &#8214;A &minus; U&Sigma;V&#7488;&#8214;/&#8214;A&#8214;: <strong data-m-res>8.4e-8</strong></span>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('[data-svd-widget]').forEach((root) => {
+    const svg = root.querySelector('[data-svd-svg]');
+    const slider = root.querySelector('[data-cond-slider]') as HTMLInputElement;
+    const condLabel = root.querySelector('[data-cond-label]');
+    const mOrtho = root.querySelector('[data-m-ortho]');
+    const mRes = root.querySelector('[data-m-res]');
+    const btns = Array.from(root.querySelectorAll('button[data-step]'));
+
+    let step = 0;
+    let kExp = 3;
+
+    function curve(k: number) {
+      const e0 = -7.1 + (k - 1) * 0.45;
+      const e1 = Math.max(-15.7, e0 * 2 + k * 0.55);
+      const e2 = Math.max(-15.7, e1 * 1.9 + k * 0.35);
+      return [e0, e1, e2, -15.7];
+    }
+
+    function fmt(log10v: number) {
+      const exp = Math.floor(log10v);
+      const mant = Math.pow(10, log10v - exp);
+      return `${mant.toFixed(1)}e${exp}`;
+    }
+
+    function cssVar(name: string, fallback: string) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+    }
+
+    function draw() {
+      if (!svg) return;
+      const cLink = cssVar('--link', '#004c99');
+      const cHover = cssVar('--link-hover', '#8b2e00');
+      const cText = cssVar('--text', '#222222');
+      const cMuted = cssVar('--muted', '#666666');
+      const cBorder = cssVar('--border', '#dcdcdc');
+      const cBorderLight = cssVar('--border-light', '#e5e5e5');
+      const cSurface = cssVar('--surface', '#ffffff');
+      const cErr = cssVar('--accent-err', '#a83232');
+
+      const vals = curve(kExp);
+      const xs = [72, 224, 376, 528];
+      const yOf = (lv: number) => 22 + Math.max(0, Math.min(1, (lv - -4) / -12)) * 134;
+
+      const grid = [-4, -8, -12, -15.7].map((lv) => {
+        const y = yOf(lv);
+        const isEps = lv === -15.7;
+        return (
+          `<line x1="56" y1="${y}" x2="554" y2="${y}" stroke="${isEps ? cErr : cBorderLight}" ` +
+          `stroke-dasharray="${isEps ? '4 3' : 'none'}" />` +
+          `<text x="50" y="${y + 4}" text-anchor="end" fill="${isEps ? cErr : cMuted}" ` +
+          `font-family="ui-monospace,monospace" font-size="10">${isEps ? '1e-16' : '1e' + lv}</text>`
+        );
+      }).join('');
+
+      const ghost = vals.map((v, i) => `${xs[i]},${yOf(v)}`).join(' ');
+      const active = vals.slice(0, step + 1).map((v, i) => `${xs[i]},${yOf(v)}`).join(' ');
+      const labels = ['FP32 init', 'Iter 1', 'Iter 2', 'Iter 3'];
+
+      const pts = vals.map((v, i) => {
+        const sel = i === step;
+        const done = i <= step;
+        return (
+          `<circle cx="${xs[i]}" cy="${yOf(v)}" r="${sel ? 5.5 : 4}" ` +
+          `fill="${sel ? cHover : done ? cLink : cBorder}" stroke="${cSurface}" stroke-width="1.5" />` +
+          `<text x="${xs[i]}" y="176" text-anchor="middle" fill="${sel ? cText : cMuted}" ` +
+          `font-family="-apple-system,sans-serif" font-size="11" font-weight="${sel ? '600' : '400'}">${labels[i]}</text>`
+        );
+      }).join('');
+
+      svg.innerHTML =
+        grid +
+        `<polyline points="${ghost}" fill="none" stroke="${cBorder}" stroke-width="1.8" stroke-dasharray="4 3" />` +
+        `<polyline points="${active}" fill="none" stroke="${cLink}" stroke-width="2.5" />` +
+        pts;
+
+      if (mOrtho) mOrtho.textContent = fmt(vals[step]);
+      if (mRes) mRes.textContent = fmt(Math.max(-15.8, vals[step] - 0.25));
+    }
+
+    btns.forEach((b) => {
+      b.addEventListener('click', () => {
+        btns.forEach((x) => x.classList.remove('is-active'));
+        b.classList.add('is-active');
+        step = Number(b.getAttribute('data-step'));
+        draw();
+      });
+    });
+
+    slider?.addEventListener('input', () => {
+      kExp = Number(slider.value);
+      if (condLabel) condLabel.textContent = String(kExp);
+      draw();
+    });
+
+    window.addEventListener('themechange', draw);
+    draw();
+  });
+</script>

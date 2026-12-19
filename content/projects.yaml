@@ -1,0 +1,74 @@
+# Edit or add projects here (no HTML needed).
+# `description` supports Markdown links.
+
+description: >-
+  Some old projects. More on [GitHub](https://github.com/LevKruglyak).
+
+items:
+  - title: Voidray
+    date: "2022"
+    url: https://github.com/LevKruglyak/voidray
+    stack: Rust · Vulkan
+    summary: >-
+      Interactive, physically based Monte Carlo path tracer written in safe Rust with a
+      Vulkano backend, BVH acceleration, ACES/Filmic tonemapping, and HDRI environment
+      lighting.
+    image: /images/proj-voidray.png
+    alt: Path-traced metallic and glass spheres rendered in Voidray
+    links:
+      - label: github
+        url: https://github.com/LevKruglyak/voidray
+
+  - title: From Transistors to Tetris
+    date: 2020 – 2022
+    url: https://www.youtube.com/watch?v=6caLyckwo7U&list=PLYfDYrRrWge2CmDgyQuDH5QavI_NUuufi
+    stack: Discrete MOSFETs · Hardware
+    summary: >-
+      Designing and building a 6502-style 16-bit computer out of over 4,000 discrete MOSFET
+      transistors, from individual logic gates up to running Tetris.
+    image: /images/proj-mosfet.jpg
+    alt: Discrete MOSFET computer rack with glowing status LEDs running a division program
+    links:
+      - label: youtube series
+        url: https://www.youtube.com/watch?v=6caLyckwo7U&list=PLYfDYrRrWge2CmDgyQuDH5QavI_NUuufi
+
+  - title: 2D Structure Formation Simulator
+    date: "2025"
+    url: https://github.com/LevKruglyak/2D-Structure-Formation-Simulator
+    stack: C++ · MPI · OpenMP
+    summary: >-
+      Two-dimensional particle-mesh cosmological N-body simulator solving Poisson's equation
+      spectrally to model gravitational collapse into dark-matter filaments and voids.
+    image: /images/proj-cosmo.png
+    alt: 2D cosmological dark-matter filament structure formation simulation
+    links:
+      - label: github
+        url: https://github.com/LevKruglyak/2D-Structure-Formation-Simulator
+
+  - title: CryptoTools
+    date: "2023"
+    url: https://github.com/LevKruglyak/CryptoTools
+    stack: C++ · ImGui · Crypto++
+    summary: >-
+      A node-editor utility built on Crypto++ and ImGui/ImNodes for visually building and
+      debugging cryptographic algorithms—such as inspecting first-principles RSA encryption
+      and decryption stage by stage.
+    image: /images/proj-cryptotools.png
+    alt: CryptoTools RSA encryption node graph screenshot
+    links:
+      - label: github
+        url: https://github.com/LevKruglyak/CryptoTools
+
+  - title: CircuitSimulator
+    date: "2021"
+    url: https://github.com/LevKruglyak/CircuitSimulator
+    stack: Java
+    summary: >-
+      Gate-level digital logic circuit simulator built in Java, supporting combinational
+      and sequential components up to full custom multi-bit register machines and demo
+      programs (like computing primes).
+    image: /images/proj-circuitsim.png
+    alt: CircuitSimulator running a prime-number circuit
+    links:
+      - label: github
+        url: https://github.com/LevKruglyak/CircuitSimulator

@@ -1,0 +1,45 @@
+# Edit or add papers here (no HTML needed).
+# `description` supports Markdown links.
+
+description: >-
+  Published papers.
+
+items:
+  - title: Mixed-Precision SVD on GPUs via Ogita–Aishima Iterative Refinement
+    authors: A. Schwarz, R. M. Larsen, S. Rodriguez, C. Baker, and L. Kruglyak
+    venue: ACM Transactions on Mathematical Software (TOMS), 2026
+    summary: >-
+      Accelerates double-precision Singular Value Decomposition on GPUs by refining an FP32
+      factorization to FP64 accuracy using GEMM-dominated Ogita–Aishima iterations, with
+      complex arithmetic support and cluster-safe convergence handling.
+    links:
+      - label: doi
+        url: https://doi.org/10.1145/3860899
+
+  - title: "Limousine: Blending Learned and Classical Indexes to Self-Design Larger-than-Memory Cloud Storage Engines"
+    authors: S. Chatterjee, M. F. Pekala, L. Kruglyak, and S. Idreos
+    venue: PACMMOD / ACM SIGMOD, 2024
+    summary: >-
+      Explores the continuous design space between B-trees, LSM-trees, and learned indexes
+      to self-design and materialize Rust key-value storage engines optimized for cloud cost
+      and latency.
+    links:
+      - label: doi
+        url: https://doi.org/10.1145/3639302
+      - label: pdf
+        url: https://chatterjeesubarna.github.io/files/Limousine.pdf
+      - label: code
+        url: https://github.com/LevKruglyak/limousine
+
+  - title: The Rational Cherednik Algebra of Type A₁ with Divided Powers
+    authors: D. Kalinov and L. Kruglyak
+    venue: New York Journal of Mathematics, Vol. 27 (2021), pp. 1328–1346
+    summary: >-
+      Investigates maximal divided-power extensions of the rational Cherednik algebra of
+      type A₁ over PIDs and polynomial rings, proving freeness and constructing an explicit
+      basis.
+    links:
+      - label: pdf
+        url: https://nyjm.albany.edu/j/2021/27-51v.pdf
+      - label: arXiv
+        url: https://arxiv.org/abs/2003.02382

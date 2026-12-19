@@ -1,0 +1,71 @@
+# Curated artwork and photography — edit directly here (no HTML needed).
+# Optional per-section fields:
+#   description: Short note shown under the section heading (supports Markdown links).
+#   previewCount: Number of items shown initially before a "See more" toggle (omit to show all).
+# Empty sections are hidden automatically.
+
+sections:
+  - heading: 3D Art
+    tag: 3D Art
+    description: >-
+      Rendered in Blender, mostly made between 2021 and 2024. More on [@lev_iathon](https://www.instagram.com/lev_iathon/).
+    items:
+      - image: /images/art/squirrel.jpg
+        title: Squirrel
+        meta: "2024"
+      - image: /images/art/golem.jpg
+        title: Golem
+        meta: "2023"
+      - image: /images/art/doorway.jpg
+        title: Doorway
+        meta: "2022"
+      - image: /images/art/rat.jpg
+        title: Rat
+        meta: "2022"
+      - image: /images/art/cat.jpg
+        title: Cat
+        meta: "2022"
+      - image: /images/art/orange.jpg
+        title: Tower
+        meta: "2023"
+      - image: /images/art/deer.jpg
+        title: Deer
+        meta: "2022"
+      - image: /images/art/mushroom.jpg
+        title: Mushroom 
+        meta: "2022"
+      - image: /images/art/fish.jpg
+        title: Fish 
+        meta: "2022"
+      - image: /images/art/sewer.jpg
+        title: Sewer
+        meta: "2022"
+      - image: /images/art/flare.jpg
+        title: Flare
+        meta: "2022"
+      - image: /images/art/avocado.jpg
+        title: Earth
+        meta: "2022"
+      - image: /images/art/green.jpg
+        title: Green
+        meta: "2021"
+      - image: /images/art/lantern.jpg
+        title: Lantern
+        meta: "2021"
+      - image: /images/art/cloud.jpg
+        title: Cloud
+        meta: "2021"
+      - image: /images/art/piano.jpg
+        title: Piano
+        meta: "2021"
+      - image: /images/art/giant.jpg
+        title: Giant
+        meta: "2021"
+
+  - heading: Nature Photography
+    tag: Photography
+    description: >-
+      Selected frames from backpacking and flying trips. Casual trip updates live on
+      [@lev_entures](https://www.instagram.com/lev_entures/).
+    # previewCount: 6
+    items: []

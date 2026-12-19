@@ -1,0 +1,277 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getGallery, getImageDimensions, renderInlineMarkdown } from '../lib/content';
+
+const gallery = getGallery();
+const activeSections = gallery.sections
+  .filter((s) => s.items && s.items.length > 0)
+  .map((s) => ({
+    ...s,
+    items: s.items.map((item) => ({ ...item, ...getImageDimensions(item.image) })),
+  }));
+const showFilters = activeSections.length > 1;
+---
+
+<BaseLayout title="Gallery" current="gallery" wide={true}>
+  <main class="content">
+    <div class="gallery-head">
+      <h2 style="margin:0">Gallery</h2>
+      {showFilters && (
+        <div class="gallery-filters" role="group" aria-label="Filter gallery">
+          <button type="button" class="tag-pill tag-btn is-active" data-gallery-filter="all">
+            All
+          </button>
+          {activeSections.map((sec) => (
+            <button
+              type="button"
+              class="tag-pill tag-btn"
+              data-gallery-filter={sec.tag.toLowerCase()}
+              data-color={sec.tag.toLowerCase()}
+            >
+              {sec.heading}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+
+    {gallery.intro && (
+      <p class="gallery-intro" set:html={renderInlineMarkdown(gallery.intro)} />
+    )}
+
+    {activeSections.map((sec) => {
+      const hasMore = Boolean(sec.previewCount && sec.items.length > sec.previewCount);
+      return (
+        <section class="gallery-section" data-gallery-section={sec.tag.toLowerCase()}>
+          <h3>{sec.heading}</h3>
+          {sec.description && (
+            <p class="gallery-section-desc" set:html={renderInlineMarkdown(sec.description)} />
+          )}
+          <div
+            class="gallery-rows"
+            data-justified-gallery
+            data-preview-count={hasMore ? String(sec.previewCount) : ''}
+          >
+            {sec.items.map((item) => {
+              const aspect = item.width && item.height ? item.width / item.height : 1;
+              return (
+                <figure class="gallery-item" data-aspect={aspect.toFixed(4)}>
+                  <button
+                    type="button"
+                    class="gallery-trigger"
+                    data-lightbox-src={item.image}
+                    data-lightbox-title={item.title || ''}
+                    data-lightbox-meta={item.meta || ''}
+                  >
+                    <img
+                      src={item.image}
+                      alt={item.alt || item.title || sec.heading}
+                      width={item.width}
+                      height={item.height}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </button>
+                  {(item.title || item.meta) && (
+                    <figcaption>
+                      <span>{item.title || ''}</span>
+                      {item.meta && <span>{item.meta}</span>}
+                    </figcaption>
+                  )}
+                </figure>
+              );
+            })}
+          </div>
+          {hasMore && (
+            <p class="gallery-more-wrap">
+              <button
+                type="button"
+                class="gallery-more-btn"
+                data-gallery-more
+                data-total={String(sec.items.length)}
+              >
+                See all {sec.items.length} &rarr;
+              </button>
+            </p>
+          )}
+        </section>
+      );
+    })}
+  </main>
+
+  <dialog class="lightbox" id="galleryLightbox" aria-label="Image preview">
+    <div class="lightbox-inner">
+      <img id="lightboxImg" src="" alt="" />
+      <div class="lightbox-bar">
+        <span id="lightboxCaption"></span>
+        <div class="lightbox-nav">
+          <button type="button" id="lightboxPrev" aria-label="Previous">&larr;</button>
+          <button type="button" id="lightboxNext" aria-label="Next">&rarr;</button>
+          <button type="button" id="lightboxClose" aria-label="Close">Close</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    // Justified row layout: packs items into equal-height edge-to-edge rows with zero cropping.
+    const containers = Array.from(document.querySelectorAll('[data-justified-gallery]')) as HTMLElement[];
+    const containerItems = new Map<HTMLElement, HTMLElement[]>();
+    containers.forEach((c) => {
+      containerItems.set(c, Array.from(c.querySelectorAll(':scope > .gallery-item')) as HTMLElement[]);
+    });
+
+    function layoutContainer(container: HTMLElement) {
+      const allItems = containerItems.get(container) || [];
+      if (!allItems.length) return;
+
+      const limit = container.dataset.expanded === 'true'
+        ? allItems.length
+        : Number(container.dataset.previewCount) || allItems.length;
+      const items = allItems.slice(0, limit);
+
+      const width = container.clientWidth || window.innerWidth;
+      if (width <= 580) {
+        items.forEach((it) => { it.style.flex = ''; });
+        container.replaceChildren(...items);
+        return;
+      }
+
+      const targetH = width >= 1050 ? 395 : width >= 760 ? 310 : 240;
+      const targetRatio = width / targetH;
+      const rows: HTMLElement[][] = [];
+      let cur: HTMLElement[] = [];
+      let curSum = 0;
+
+      items.forEach((item) => {
+        const a = Number(item.dataset.aspect) || 1;
+        if (cur.length > 0 && Math.abs(curSum + a - targetRatio) > Math.abs(curSum - targetRatio)) {
+          rows.push(cur);
+          cur = [item];
+          curSum = a;
+        } else {
+          cur.push(item);
+          curSum += a;
+        }
+      });
+      if (cur.length) rows.push(cur);
+
+      // Avoid a single orphan stretched full-width on the final row
+      if (rows.length >= 2 && rows[rows.length - 1].length === 1) {
+        const prev = rows[rows.length - 2];
+        if (prev.length >= 3) {
+          rows[rows.length - 1].unshift(prev.pop()!);
+        }
+      }
+
+      const rowEls = rows.map((row) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'gallery-row';
+        row.forEach((item) => {
+          const a = Number(item.dataset.aspect) || 1;
+          item.style.flex = `${a} 1 0%`;
+          rowEl.appendChild(item);
+        });
+        return rowEl;
+      });
+
+      container.replaceChildren(...rowEls);
+    }
+
+    function layoutRows() {
+      containers.forEach(layoutContainer);
+    }
+
+    layoutRows();
+    let resizeTimer: number | undefined;
+    window.addEventListener('resize', () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(layoutRows, 60);
+    });
+
+    // Optional per-section "See more" toggle
+    document.querySelectorAll('[data-gallery-more]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const section = btn.closest('[data-gallery-section]');
+        const container = section?.querySelector('[data-justified-gallery]') as HTMLElement | null;
+        if (!container) return;
+        const expanded = container.dataset.expanded === 'true';
+        container.dataset.expanded = expanded ? 'false' : 'true';
+        const total = (btn as HTMLElement).dataset.total || '';
+        btn.innerHTML = expanded ? `See all ${total} &rarr;` : 'Show less';
+        layoutContainer(container);
+      });
+    });
+
+    // Optional section filter pills (activates once multiple sections have items)
+    const filterBtns = Array.from(document.querySelectorAll('[data-gallery-filter]')) as HTMLButtonElement[];
+    const sections = Array.from(document.querySelectorAll('[data-gallery-section]')) as HTMLElement[];
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.galleryFilter || 'all';
+        filterBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+        sections.forEach((sec) => {
+          sec.style.display = val === 'all' || sec.dataset.gallerySection === val ? '' : 'none';
+        });
+        layoutRows();
+      });
+    });
+
+    // Minimal native <dialog> lightbox (preserves YAML order)
+    const dialog = document.getElementById('galleryLightbox') as HTMLDialogElement | null;
+    const lbImg = document.getElementById('lightboxImg') as HTMLImageElement | null;
+    const lbCap = document.getElementById('lightboxCaption');
+    const prevBtn = document.getElementById('lightboxPrev');
+    const nextBtn = document.getElementById('lightboxNext');
+    const closeBtn = document.getElementById('lightboxClose');
+    const orderedTriggers = containers.flatMap((c) =>
+      (containerItems.get(c) || []).map((it) => it.querySelector('.gallery-trigger') as HTMLButtonElement),
+    );
+
+    let currentIdx = 0;
+
+    function visibleTriggers() {
+      return orderedTriggers.filter((t) => {
+        if (!t.isConnected) return false;
+        const sec = t.closest('[data-gallery-section]') as HTMLElement | null;
+        return !sec || sec.style.display !== 'none';
+      });
+    }
+
+    function showAt(idx: number) {
+      const list = visibleTriggers();
+      if (!list.length || !lbImg || !lbCap) return;
+      currentIdx = (idx + list.length) % list.length;
+      const el = list[currentIdx];
+      lbImg.src = el.dataset.lightboxSrc || '';
+      lbImg.alt = el.dataset.lightboxTitle || '';
+      const title = el.dataset.lightboxTitle || '';
+      const meta = el.dataset.lightboxMeta || '';
+      lbCap.textContent = meta ? `${title} · ${meta}` : title;
+    }
+
+    orderedTriggers.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const list = visibleTriggers();
+        const idx = list.indexOf(btn);
+        showAt(idx >= 0 ? idx : 0);
+        dialog?.showModal();
+      });
+    });
+
+    prevBtn?.addEventListener('click', () => showAt(currentIdx - 1));
+    nextBtn?.addEventListener('click', () => showAt(currentIdx + 1));
+    closeBtn?.addEventListener('click', () => dialog?.close());
+
+    dialog?.addEventListener('click', (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!dialog?.open) return;
+      if (e.key === 'ArrowLeft') showAt(currentIdx - 1);
+      else if (e.key === 'ArrowRight') showAt(currentIdx + 1);
+    });
+  </script>
+</BaseLayout>

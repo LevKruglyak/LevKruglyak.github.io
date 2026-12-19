@@ -1,0 +1,101 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Sidebar from '../components/Sidebar.astro';
+
+const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+);
+
+function formatDate(d: Date) {
+  return d.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+---
+
+<BaseLayout title="Blog" current="blog">
+  <div class="layout">
+    <main class="content">
+      <div class="filter-banner" id="filterBanner">
+        <span id="filterLabel"></span>
+        <a href="#" id="clearFilter">Show all</a>
+      </div>
+
+      {posts.length === 0 ? (
+        <p style="color:var(--muted)">No posts yet—check back soon.</p>
+      ) : (
+        posts.map((post) => (
+          <article class="post" data-tags={post.data.tags.join('|')}>
+            <h2 class="post-title">
+              <a href={`/blog/${post.id}`}>{post.data.title}</a>
+            </h2>
+            <p class="post-meta">
+              <span>{formatDate(post.data.date)}</span>
+              {post.data.tags.map((tag) => (
+                <a
+                  class="tag-pill tag-link"
+                  href={`#tag=${encodeURIComponent(tag)}`}
+                  data-tag={tag}
+                  data-color={tag.toLowerCase()}
+                >
+                  {tag}
+                </a>
+              ))}
+            </p>
+            {post.data.summary && <p>{post.data.summary}</p>}
+            <p class="read-more">
+              <a href={`/blog/${post.id}`}>Continue reading &rarr;</a>
+            </p>
+          </article>
+        ))
+      )}
+    </main>
+
+    <Sidebar posts={posts} interactiveTags={true} />
+  </div>
+
+  <script>
+    const btns = Array.from(document.querySelectorAll('.tag-btn')) as HTMLElement[];
+    const posts = Array.from(document.querySelectorAll('.post')) as HTMLElement[];
+    const banner = document.getElementById('filterBanner');
+    const label = document.getElementById('filterLabel');
+    const clearBtn = document.getElementById('clearFilter');
+
+    function apply(tag: string) {
+      btns.forEach((b) => b.classList.toggle('is-active', b.dataset.tag === tag));
+      posts.forEach((p) => {
+        const tags = (p.dataset.tags || '').split('|');
+        p.style.display = tag === 'all' || tags.includes(tag) ? '' : 'none';
+      });
+      if (tag === 'all') {
+        banner?.classList.remove('is-visible');
+        if (location.hash.startsWith('#tag=')) history.replaceState(null, '', location.pathname);
+      } else {
+        if (label) label.textContent = 'Tagged: ' + tag;
+        banner?.classList.add('is-visible');
+        history.replaceState(null, '', '#tag=' + encodeURIComponent(tag));
+      }
+    }
+
+    btns.forEach((b) => b.addEventListener('click', () => apply(b.dataset.tag || 'all')));
+    document.querySelectorAll('.tag-link').forEach((a) => {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        apply((a as HTMLElement).dataset.tag || 'all');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+    clearBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      apply('all');
+    });
+
+    if (location.hash.startsWith('#tag=')) {
+      apply(decodeURIComponent(location.hash.slice(5)));
+    }
+  </script>
+</BaseLayout>
