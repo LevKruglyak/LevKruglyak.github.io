@@ -22,26 +22,23 @@ const { description, items: papers } = getPapers();
           <div>
             <div class="paper-title">{paper.title}</div>
             <div class="paper-authors" set:html={renderInlineMarkdown(paper.authors)} />
-            <div class="paper-venue">
-              <span>{paper.venue}</span>
-              {paper.links && paper.links.length > 0 && (
-                <span class="item-links is-inline">
-                  <span class="link-sep">&middot;</span>
-                  {paper.links.map((lk, idx) => (
-                    <>
-                      {idx > 0 && <span>/</span>}
-                      <a
-                        href={lk.url}
-                        target={lk.url.startsWith('http') ? '_blank' : undefined}
-                        rel={lk.url.startsWith('http') ? 'noopener' : undefined}
-                      >
-                        {lk.label}
-                      </a>
-                    </>
-                  ))}
-                </span>
-              )}
-            </div>
+            <div class="paper-venue">{paper.venue}</div>
+            {paper.links && paper.links.length > 0 && (
+              <div class="item-links is-under-venue">
+                {paper.links.map((lk, idx) => (
+                  <>
+                    {idx > 0 && <span>/</span>}
+                    <a
+                      href={lk.url}
+                      target={lk.url.startsWith('http') ? '_blank' : undefined}
+                      rel={lk.url.startsWith('http') ? 'noopener' : undefined}
+                    >
+                      {lk.label}
+                    </a>
+                  </>
+                ))}
+              </div>
+            )}
             <p class="paper-summary">{paper.summary}</p>
           </div>
         </li>
