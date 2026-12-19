@@ -4,6 +4,6 @@ I work as a software engineer on the Math Libraries team at NVIDIA, primarily fo
 
 Growing up, I was mostly interested in math (as abstract as possible) and computer science (as applied/low-level as possible). However, now working at NVIDIA, I am quickly growing to appreciate things like floating point models and numerical analysis; this would shock my younger self. I'm excited to see what direction I'll be pulled next!
 
-Outside of work I spend most weekends biking, climbing peaks, or paragliding (mostly in [San Bernardino](https://www.flywithjordan.info), but hopefully I'll start flying in the Bay Area soon). To be honest, I am quite scared of heights and only started paragliding to save my knees from downhills on hikes. My dream is to one day climb Mont Blanc or equivalent and paraglide down, but that might take a while. I also like low-level hardware and computer graphics.
+Outside of work I spend most weekends biking, climbing peaks, or paragliding (mostly in [San Bernardino](https://www.flywithjordan.info), but hopefully I'll start flying in the Bay Area soon). To be honest, I am very scared of heights and only started paragliding to save my knees from downhills on hikes. But flying hasn't been too scary so far. My dream is to one day climb Mont Blanc or equivalent and paraglide down. I also like low-level hardware and computer graphics.
 
 Feel free to reach out at **lev.kruglyak2014@gmail.com**!
