@@ -14,7 +14,6 @@ export interface SiteConfig {
   banner?: { image: string; alt: string };
   aboutPhoto?: { image: string; alt: string; caption?: string };
   homePhotos?: { image: string; caption?: string; alt: string }[];
-  sidebarAbout: string;
   links: LinkItem[];
 }
 

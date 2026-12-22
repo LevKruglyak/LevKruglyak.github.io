@@ -87,12 +87,6 @@ a:hover { color: var(--link-hover); text-decoration: underline; }
 .top-nav a:hover, .top-nav a.current { color: var(--link); font-weight: 600; text-decoration: none; }
 
 /* Page layouts */
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 210px;
-  gap: 64px;
-  align-items: start;
-}
 .home-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 256px;
@@ -223,7 +217,7 @@ a:hover { color: var(--link-hover); text-decoration: underline; }
   text-decoration: none !important;
   border: 1px solid transparent;
 }
-.post-meta .tag-pill, .sidebar-tags .tag-pill, .gallery-filters .tag-pill { margin-left: 0; }
+.post-meta .tag-pill, .blog-tags .tag-pill, .gallery-filters .tag-pill { margin-left: 0; }
 .tag-pill[data-tag="math"], .tag-pill[data-color="math"] { background: #e2ecf3; color: #1b4b72; }
 .tag-pill[data-tag="cs"], .tag-pill[data-color="cs"],
 .tag-pill[data-tag="gpus"], .tag-pill[data-color="gpus"] { background: #dfede7; color: #165548; }
@@ -235,9 +229,10 @@ a:hover { color: var(--link-hover); text-decoration: underline; }
 .tag-pill[data-tag="photography"], .tag-pill[data-color="photography"] { background: #e5eee6; color: #24543d; }
 a.tag-pill:hover, button.tag-pill:hover { border-color: currentColor; }
 
-.sidebar-tags, .gallery-filters { display: flex; flex-wrap: wrap; gap: 6px; }
-.sidebar .tag-btn, .gallery-filters .tag-btn { cursor: pointer; }
-.sidebar .tag-btn.is-active, .gallery-filters .tag-btn.is-active { border-color: currentColor; font-weight: 600; }
+.blog-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 26px; }
+.gallery-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-btn { cursor: pointer; }
+.tag-btn.is-active { border-color: currentColor; font-weight: 600; }
 .read-more { font: 0.78rem/1.4 var(--mono); }
 
 /* Images & Gallery */
@@ -475,28 +470,6 @@ blockquote { margin: 18px 0; padding: 2px 0 2px 16px; border-left: 3px solid var
 .footnotes h2 { display: none; }
 .footnotes ol { margin: 0; padding-left: 20px; }
 
-/* Sidebar */
-.sidebar { font: 0.81rem/1.55 var(--sans); color: var(--muted); }
-.sidebar section { margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--border-light); }
-.sidebar section:last-child { border-bottom: 0; }
-.sidebar h2 { margin: 0 0 8px; font: 700 0.74rem/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text); }
-.sidebar p { margin: 0 0 8px; }
-.sidebar ul { list-style: none; margin: 0; padding: 0; }
-.sidebar li { margin-bottom: 5px; }
-
-.filter-banner {
-  display: none;
-  justify-content: space-between;
-  align-items: center;
-  margin: 0 0 22px;
-  padding: 8px 12px;
-  background: var(--box-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  font: 0.82rem/1.4 var(--sans);
-}
-.filter-banner.is-visible { display: flex; }
-
 .site-footer {
   margin-top: 48px;
   padding-top: 14px;
@@ -517,12 +490,11 @@ blockquote { margin: 18px 0; padding: 2px 0 2px 16px; border-left: 3px solid var
   .site-header { margin-bottom: 22px; }
   .site-title { font-size: 1.9rem; }
   .top-nav { gap: 8px 15px; padding: 10px 0; }
-  .layout, .home-layout { grid-template-columns: 1fr; gap: 28px; }
+  .home-layout { grid-template-columns: 1fr; gap: 28px; }
   .about-portrait { float: left; width: 155px; margin: 4px 18px 10px 0; }
   .home-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
   .home-photos figure { margin: 0; }
   .paper-list li.has-thumb { gap: 18px; }
-  .sidebar { border-top: 1px solid var(--border); padding-top: 22px; }
   .banner img { height: 115px; }
 }
 
@@ -546,8 +518,7 @@ blockquote { margin: 18px 0; padding: 2px 0 2px 16px; border-left: 3px solid var
 }
 
 @media print {
-  .banner, .top-nav, .sidebar, .site-footer, .filter-banner, .copy-code-btn, .gallery-filters { display: none !important; }
+  .banner, .top-nav, .site-footer, .copy-code-btn, .blog-tags, .gallery-filters { display: none !important; }
   .wrapper { max-width: none; padding: 0; }
-  .layout { display: block; }
   a { color: #000; text-decoration: none; }
 }

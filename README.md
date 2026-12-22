@@ -12,7 +12,7 @@ Open **http://localhost:4321/**. Saving any file in `content/` reloads the brows
 
 ## Everything you edit is in `content/`
 
-- `content/site.yaml` — Name, tagline, banner photo, sidebar bio, links
+- `content/site.yaml` — Name, About photos, and footer links
 - `content/about.md` — About page (supports Markdown + LaTeX)
 - `content/papers.yaml` — Papers list
 - `content/projects.yaml` — Projects list

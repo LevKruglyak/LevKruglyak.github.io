@@ -18,10 +18,6 @@ homePhotos:
     caption: Landing after one of my first flights
     alt: Landing after one of my first flights
 
-sidebarAbout: >-
-  Software engineer on NVIDIA Math Libraries (GPU compression, numerical linear algebra, Lean).
-  M.A./B.A. in Math, Harvard ’25. Away from a computer I’m usually paragliding or backpacking in the Sierra.
-
 links:
   - label: GitHub
     url: https://github.com/LevKruglyak
