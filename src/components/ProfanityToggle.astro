@@ -1,0 +1,145 @@
+---
+// Quiet Alpine-Serif profanity toggle for Brainf*ck posts.
+// Drop `<ProfanityToggle />` near the top of any .mdx post; it automatically
+// finds every case-insensitive "Brainf*ck" / "Brainfuck" in the post (including
+// the <h1> title and widget headings) and switches them globally.
+
+interface Props {
+  words?: string[];
+  defaultProfane?: boolean;
+}
+
+const {
+  words = ['fudge', 'fluff', 'frick', 'fork', 'fizz', 'fiddle'],
+  defaultProfane = false,
+} = Astro.props;
+---
+
+<div
+  class="profanity-bar"
+  data-profanity-toggle
+  data-words={JSON.stringify(words)}
+  data-default-profane={defaultProfane ? 'true' : 'false'}
+>
+  <span class="profanity-label">Profanity</span>
+  <div class="profanity-btns" role="group" aria-label="Profanity filter">
+    <button type="button" class="bf-btn" data-prof-mode="clean">Off</button>
+    <button type="button" class="bf-btn" data-prof-mode="profane">On</button>
+  </div>
+  <span class="profanity-current">
+    showing <strong data-prof-preview>Brainfudge</strong>
+    <button type="button" class="profanity-roll" data-prof-roll title="Pick another clean word">&orarr;</button>
+  </span>
+</div>
+
+<script>
+  document.querySelectorAll('[data-profanity-toggle]').forEach((bar) => {
+    const el = bar as HTMLElement;
+    const scope = el.closest('article.post') || document.querySelector('main.content') || document.body;
+    let cleanWords = ['fudge', 'fluff', 'frick', 'fork', 'fizz', 'fiddle'];
+    try {
+      const parsed = JSON.parse(el.dataset.words || '[]');
+      if (Array.isArray(parsed) && parsed.length) cleanWords = parsed;
+    } catch {}
+
+    const offBtn = el.querySelector('[data-prof-mode="clean"]') as HTMLButtonElement;
+    const onBtn = el.querySelector('[data-prof-mode="profane"]') as HTMLButtonElement;
+    const rollBtn = el.querySelector('[data-prof-roll]') as HTMLButtonElement;
+    const previewEl = el.querySelector('[data-prof-preview]') as HTMLElement;
+
+    const PATTERN = /\b(brain)(f[*u]ck)\b/gi;
+    const targets: { node: HTMLElement; style: 'upper' | 'title' | 'lower' }[] = [];
+
+    // Wrap every matching word inside the post (skipping script/style/this toggle bar)
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const p = node.parentElement;
+        if (!p || p.closest('[data-profanity-toggle], script, style')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        PATTERN.lastIndex = 0;
+        return PATTERN.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      },
+    });
+
+    const textNodes: Text[] = [];
+    let cur: Node | null;
+    while ((cur = walker.nextNode())) textNodes.push(cur as Text);
+
+    textNodes.forEach((tn) => {
+      const text = tn.nodeValue || '';
+      PATTERN.lastIndex = 0;
+      const frag = document.createDocumentFragment();
+      let last = 0;
+      let m: RegExpExecArray | null;
+      while ((m = PATTERN.exec(text)) !== null) {
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        const full = m[0];
+        const style: 'upper' | 'title' | 'lower' =
+          full === full.toUpperCase() ? 'upper' : full[0] === full[0].toUpperCase() ? 'title' : 'lower';
+        const span = document.createElement('span');
+        span.dataset.bfWord = '1';
+        span.textContent = full;
+        targets.push({ node: span, style });
+        frag.appendChild(span);
+        last = m.index + full.length;
+      }
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      tn.parentNode?.replaceChild(frag, tn);
+    });
+
+    const origTitle = document.title;
+    let profane = el.dataset.defaultProfane === 'true';
+    let wordIdx = 0;
+
+    function formatWord(suffix: string, style: 'upper' | 'title' | 'lower') {
+      const w = `brain${suffix}`;
+      if (style === 'upper') return w.toUpperCase();
+      if (style === 'title') return w[0].toUpperCase() + w.slice(1).toLowerCase();
+      return w.toLowerCase();
+    }
+
+    function apply() {
+      const suffix = profane ? 'fuck' : cleanWords[wordIdx];
+      targets.forEach(({ node, style }) => {
+        node.textContent = formatWord(suffix, style);
+      });
+      document.title = origTitle.replace(PATTERN, (full) => {
+        const style: 'upper' | 'title' | 'lower' =
+          full === full.toUpperCase() ? 'upper' : full[0] === full[0].toUpperCase() ? 'title' : 'lower';
+        return formatWord(suffix, style);
+      });
+
+      offBtn.classList.toggle('is-active', !profane);
+      onBtn.classList.toggle('is-active', profane);
+      previewEl.textContent = formatWord(suffix, 'title');
+      rollBtn.style.display = profane ? 'none' : '';
+    }
+
+    function pickRandomClean() {
+      if (cleanWords.length <= 1) return;
+      let next = wordIdx;
+      while (next === wordIdx) next = Math.floor(Math.random() * cleanWords.length);
+      wordIdx = next;
+    }
+
+    offBtn.addEventListener('click', () => {
+      if (!profane) pickRandomClean();
+      profane = false;
+      apply();
+    });
+
+    onBtn.addEventListener('click', () => {
+      profane = true;
+      apply();
+    });
+
+    rollBtn.addEventListener('click', () => {
+      profane = false;
+      pickRandomClean();
+      apply();
+    });
+
+    apply();
+  });
+</script>
