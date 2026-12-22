@@ -1,14 +1,14 @@
 ---
-// Reusable interactive Brainf*ck tape machine visualizer.
+// Reusable interactive Brainf*ck tape machine visualizer (compact heatmap tape).
 // Usage in any .mdx post:
 //   import BrainfuckRunner from '@components/BrainfuckRunner.astro';
-//   <BrainfuckRunner title="Sierpinski triangle" code="..." tapeSize={10} speed={8000} maxSpeed={20000} />
+//   <BrainfuckRunner title="Hello World" code="..." tapeSize={7} speed={65} />
 
 interface Props {
   title?: string;
   code: string;
   input?: string;
-  tapeSize?: number;   // visible tape window cells (slides automatically if DP moves further)
+  tapeSize?: number;   // initial number of tape cells (grows dynamically as DP advances)
   speed?: number;      // initial steps/sec
   maxSpeed?: number;   // speed slider maximum
   initialTape?: number[];
@@ -80,10 +80,15 @@ const opMeta = (() => {
   </div>
 
   <div class="bf-stage">
-    <div class="bf-tape-wrap">
-      <span class="bf-tape-edge" data-bf-edge-left aria-hidden="true">&hellip;</span>
-      <div class="bf-tape" data-bf-tape aria-label="Memory tape"></div>
-      <span class="bf-tape-edge" data-bf-edge-right aria-hidden="true">&hellip;</span>
+    <div class="bf-tape-section">
+      <div class="bf-tape-meta">
+        <span class="bf-tape-label">tape <span data-bf-cells-count>{tapeSize}</span> cells</span>
+        <span class="bf-tape-cur">
+          cell[<strong data-bf-dp>0</strong>] = <strong data-bf-val>0</strong>
+          <span class="bf-tape-chr" data-bf-chr></span>
+        </span>
+      </div>
+      <div class="bf-tape" data-bf-tape aria-label="Memory tape heatmap"></div>
     </div>
 
     <div class="bf-code" data-bf-code aria-label="Program instructions">
@@ -106,7 +111,11 @@ const opMeta = (() => {
     <div class="bf-stats">
       <span>step <strong data-bf-steps>0</strong></span>
       <span>ip <strong data-bf-ip>0</strong></span>
-      <span>dp <strong data-bf-dp>0</strong></span>
+      <span class="bf-legend" aria-hidden="true">
+        <i style="background:#faf8f3"></i>0
+        <i style="background:#7fb5a2"></i>1..127
+        <i style="background:#c46a4a"></i>128..255
+      </span>
     </div>
     <span class="bf-status" data-bf-status>ready</span>
   </div>
@@ -117,7 +126,7 @@ const opMeta = (() => {
     const el = root as HTMLElement;
     const code = el.dataset.code || '';
     const inputStr = el.dataset.input || '';
-    const winSize = Math.max(4, Number(el.dataset.tapeSize) || 8);
+    const minTape = Math.max(4, Number(el.dataset.tapeSize) || 8);
     let initTape: number[] = [];
     try { initTape = JSON.parse(el.dataset.initialTape || '[]'); } catch {}
 
@@ -127,13 +136,14 @@ const opMeta = (() => {
     const speedInput = el.querySelector('[data-bf-speed]') as HTMLInputElement;
     const speedLabel = el.querySelector('[data-bf-speed-label]');
     const tapeEl = el.querySelector('[data-bf-tape]') as HTMLElement;
-    const edgeLeft = el.querySelector('[data-bf-edge-left]') as HTMLElement;
-    const edgeRight = el.querySelector('[data-bf-edge-right]') as HTMLElement;
+    const cellsCountEl = el.querySelector('[data-bf-cells-count]') as HTMLElement;
+    const dpEl = el.querySelector('[data-bf-dp]') as HTMLElement;
+    const valEl = el.querySelector('[data-bf-val]') as HTMLElement;
+    const chrEl = el.querySelector('[data-bf-chr]') as HTMLElement;
     const outputEl = el.querySelector('[data-bf-output]') as HTMLElement;
     const cursorEl = el.querySelector('[data-bf-cursor]') as HTMLElement;
     const stepsEl = el.querySelector('[data-bf-steps]') as HTMLElement;
     const ipEl = el.querySelector('[data-bf-ip]') as HTMLElement;
-    const dpEl = el.querySelector('[data-bf-dp]') as HTMLElement;
     const statusEl = el.querySelector('[data-bf-status]') as HTMLElement;
     const opSpans = Array.from(el.querySelectorAll('.bf-op')) as HTMLElement[];
 
@@ -216,9 +226,34 @@ const opMeta = (() => {
       }
     });
 
+    function heatStyle(v: number): { bg: string; fg: string } {
+      if (v === 0) return { bg: '#faf8f3', fg: '#8b948e' };
+      if (v <= 127) {
+        // Sqrt ramp so small values (1..10) pop cleanly from 0 while ASCII (32..126) glows deep pine
+        const t = Math.sqrt(v / 127);
+        const r = Math.round(220 + (31 - 220) * t);
+        const g = Math.round(235 + (92 - 235) * t);
+        const b = Math.round(227 + (77 - 227) * t);
+        return { bg: `rgb(${r},${g},${b})`, fg: t > 0.56 ? '#f4f1ea' : '#1d2622' };
+      }
+      // High / wrapped signed-negative bytes (128..255): warm terracotta to rust
+      const t = (v - 128) / 127;
+      const r = Math.round(232 + (184 - 232) * t);
+      const g = Math.round(182 + (74 - 182) * t);
+      const b = Math.round(145 + (45 - 145) * t);
+      return { bg: `rgb(${r},${g},${b})`, fg: t > 0.45 ? '#faf8f3' : '#3a1f15' };
+    }
+
+    function printable(b: number): string {
+      if (b === 10) return "'\\n'";
+      if (b === 32) return "' '";
+      if (b >= 33 && b <= 126) return `'${String.fromCharCode(b)}'`;
+      return '';
+    }
+
     function resetState() {
       stop();
-      const len = Math.max(winSize, initTape.length);
+      const len = Math.max(minTape, initTape.length);
       tape = Array.from({ length: len }, (_, i) => (initTape[i] ?? 0) & 0xff);
       dp = 0;
       ip = 0;
@@ -270,40 +305,47 @@ const opMeta = (() => {
       return ip < code.length;
     }
 
-    function printable(b: number): string {
-      if (b === 10) return '\\n';
-      if (b === 32) return 'spc';
-      if (b >= 33 && b <= 126) return String.fromCharCode(b);
-      return '\u00b7';
-    }
-
     function render(status?: string) {
       updateCodeHighlights();
 
-      // Sliding window keeps the tape clean even for programs that touch 60+ cells
-      const maxStart = Math.max(0, tape.length - winSize);
-      const start = Math.max(0, Math.min(dp - Math.floor(winSize / 2), maxStart));
-      const end = Math.min(tape.length, start + winSize);
-      if (edgeLeft) edgeLeft.style.opacity = start > 0 ? '1' : '0.35';
-      if (edgeRight) edgeRight.style.opacity = end < tape.length ? '1' : '0.35';
+      // Show entire tape up to 96 cells as a compact heatmap (slides only if > 96 cells)
+      const maxWin = 96;
+      const maxStart = Math.max(0, tape.length - maxWin);
+      const start = tape.length > maxWin ? Math.max(0, Math.min(dp - Math.floor(maxWin / 2), maxStart)) : 0;
+      const end = Math.min(tape.length, start + maxWin);
+      const count = end - start;
+      const showNums = count <= 22;
+      const showChars = count <= 10;
+
+      tapeEl.classList.toggle('is-dense', !showNums);
 
       let cellsHtml = '';
       for (let idx = start; idx < end; idx++) {
         const v = tape[idx];
+        const { bg, fg } = heatStyle(v);
+        const ch = printable(v);
+        const tip = ch ? `cell ${idx}: ${v} (${ch})` : `cell ${idx}: ${v}`;
+        const inner = showChars
+          ? `<span class="bf-hm-val">${v}</span>${ch ? `<span class="bf-hm-ch">${ch}</span>` : ''}`
+          : showNums
+            ? `<span class="bf-hm-val">${v}</span>`
+            : '';
         cellsHtml +=
-          `<div class="bf-cell${idx === dp ? ' is-dp' : ''}">` +
-          `<span class="bf-head">${idx === dp ? '\u25bc' : ''}</span>` +
-          `<span class="bf-cell-val">${v}</span>` +
-          `<span class="bf-cell-chr">${printable(v)}</span>` +
-          `<span class="bf-cell-idx">${idx}</span>` +
-          `</div>`;
+          `<div class="bf-hm-cell${idx === dp ? ' is-dp' : ''}" ` +
+          `style="background:${bg};color:${fg}" title="${tip}">${inner}</div>`;
       }
       tapeEl.innerHTML = cellsHtml;
+
+      const curVal = tape[dp] ?? 0;
+      const curCh = printable(curVal);
+      if (cellsCountEl) cellsCountEl.textContent = String(tape.length);
+      if (dpEl) dpEl.textContent = String(dp);
+      if (valEl) valEl.textContent = String(curVal);
+      if (chrEl) chrEl.textContent = curCh ? `(${curCh})` : '';
 
       outputEl.textContent = output;
       stepsEl.textContent = steps.toLocaleString();
       ipEl.textContent = String(ip);
-      dpEl.textContent = String(dp);
       const st = status || (ip >= code.length ? 'halted' : running ? 'running' : 'paused');
       statusEl.textContent = st;
       statusEl.dataset.state = st;

@@ -530,70 +530,68 @@ blockquote { margin: 18px 0; padding: 2px 0 2px 16px; border-left: 3px solid var
   accent-color: var(--link);
 }
 .bf-stage {
-  padding: 16px 14px 14px;
+  padding: 12px 14px 14px;
 }
-.bf-tape-wrap {
+.bf-tape-section {
+  margin-bottom: 10px;
+}
+.bf-tape-meta {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-  margin-bottom: 12px;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 5px;
+  font-size: 0.68rem;
+  color: var(--muted);
 }
-.bf-tape-edge {
-  color: var(--border);
-  font-size: 0.85rem;
-  user-select: none;
-  padding-top: 6px;
-}
+.bf-tape-cur strong { color: var(--text); font-weight: 600; }
+.bf-tape-chr { color: var(--link); margin-left: 3px; }
 .bf-tape {
   display: flex;
-  flex: 1;
+  width: 100%;
+  height: 30px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--bg);
 }
-.bf-cell {
-  flex: 1 0 54px;
-  padding: 2px 4px 6px;
-  text-align: center;
-  border-right: 1px solid var(--border-light);
-  transition: background-color 0.08s ease;
+.bf-tape.is-dense {
+  height: 22px;
 }
-.bf-cell:last-child { border-right: 0; }
-.bf-cell.is-dp {
-  background: #dfede7;
-  box-shadow: inset 0 2px 0 var(--link);
-}
-.bf-head {
-  display: block;
-  height: 12px;
-  font-size: 0.56rem;
-  line-height: 12px;
-  color: var(--link);
-}
-.bf-cell-val {
-  display: block;
-  font-size: 0.88rem;
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--text);
-}
-.bf-cell-chr {
-  display: block;
-  font-size: 0.68rem;
-  line-height: 1.2;
-  color: var(--link);
-  min-height: 1em;
-}
-.bf-cell-idx {
-  display: block;
-  font-size: 0.58rem;
+.bf-hm-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-right: 1px solid rgba(29, 38, 34, 0.08);
+  font-size: 0.72rem;
   line-height: 1;
+  overflow: hidden;
+  position: relative;
+}
+.bf-hm-cell:last-child { border-right: 0; }
+.bf-hm-cell.is-dp {
+  box-shadow: inset 0 0 0 2px #b84a2d;
+  z-index: 1;
+}
+.bf-hm-val { font-weight: 600; }
+.bf-hm-ch { font-size: 0.64rem; opacity: 0.85; }
+.bf-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.66rem;
   color: var(--muted);
-  margin-top: 3px;
-  opacity: 0.75;
+}
+.bf-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 4px;
+  border-radius: 2px;
+  border: 1px solid rgba(29, 38, 34, 0.2);
 }
 .bf-code {
   padding: 8px 10px;
