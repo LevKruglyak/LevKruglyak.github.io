@@ -1,60 +1,44 @@
 ---
-// Quiet Alpine-Serif profanity toggle for Brainf*ck posts.
-// Drop `<ProfanityToggle />` near the top of any .mdx post; it automatically
-// finds every case-insensitive "Brainf*ck" / "Brainfuck" in the post (including
-// the <h1> title and widget headings) and switches them globally.
+// Turns the "Brainf*ck" in the post <h1> title into an understated inline dropdown
+// that globally switches every occurrence across the post (title, prose, code comments, widgets).
+// Usage: drop `<ProfanityToggle />` anywhere inside an .mdx post (renders no extra box).
 
 interface Props {
   words?: string[];
-  defaultProfane?: boolean;
+  defaultWord?: string;
 }
 
 const {
-  words = ['fudge', 'fluff', 'frick', 'fork', 'fizz', 'fiddle'],
-  defaultProfane = false,
+  words = ['f*ck', 'fuck', 'fudge', 'fluff', 'frick', 'fork', 'fizz'],
+  defaultWord = 'f*ck',
 } = Astro.props;
 ---
 
-<div
-  class="profanity-bar"
-  data-profanity-toggle
+<span
+  hidden
+  data-profanity-config
   data-words={JSON.stringify(words)}
-  data-default-profane={defaultProfane ? 'true' : 'false'}
->
-  <span class="profanity-label">Profanity</span>
-  <div class="profanity-btns" role="group" aria-label="Profanity filter">
-    <button type="button" class="bf-btn" data-prof-mode="clean">Off</button>
-    <button type="button" class="bf-btn" data-prof-mode="profane">On</button>
-  </div>
-  <span class="profanity-current">
-    showing <strong data-prof-preview>Brainfudge</strong>
-    <button type="button" class="profanity-roll" data-prof-roll title="Pick another clean word">&orarr;</button>
-  </span>
-</div>
+  data-default={defaultWord}
+/>
 
 <script>
-  document.querySelectorAll('[data-profanity-toggle]').forEach((bar) => {
-    const el = bar as HTMLElement;
+  document.querySelectorAll('[data-profanity-config]').forEach((cfg) => {
+    const el = cfg as HTMLElement;
     const scope = el.closest('article.post') || document.querySelector('main.content') || document.body;
-    let cleanWords = ['fudge', 'fluff', 'frick', 'fork', 'fizz', 'fiddle'];
+    let words = ['f*ck', 'fuck', 'fudge', 'fluff', 'frick', 'fork', 'fizz'];
     try {
       const parsed = JSON.parse(el.dataset.words || '[]');
-      if (Array.isArray(parsed) && parsed.length) cleanWords = parsed;
+      if (Array.isArray(parsed) && parsed.length) words = parsed;
     } catch {}
-
-    const offBtn = el.querySelector('[data-prof-mode="clean"]') as HTMLButtonElement;
-    const onBtn = el.querySelector('[data-prof-mode="profane"]') as HTMLButtonElement;
-    const rollBtn = el.querySelector('[data-prof-roll]') as HTMLButtonElement;
-    const previewEl = el.querySelector('[data-prof-preview]') as HTMLElement;
+    let activeSuffix = el.dataset.default || words[0];
 
     const PATTERN = /\b(brain)(f[*u]ck)\b/gi;
     const targets: { node: HTMLElement; style: 'upper' | 'title' | 'lower' }[] = [];
 
-    // Wrap every matching word inside the post (skipping script/style/this toggle bar)
     const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         const p = node.parentElement;
-        if (!p || p.closest('[data-profanity-toggle], script, style')) {
+        if (!p || p.closest('script, style, .bf-word-menu')) {
           return NodeFilter.FILTER_REJECT;
         }
         PATTERN.lastIndex = 0;
@@ -66,31 +50,10 @@ const {
     let cur: Node | null;
     while ((cur = walker.nextNode())) textNodes.push(cur as Text);
 
-    textNodes.forEach((tn) => {
-      const text = tn.nodeValue || '';
-      PATTERN.lastIndex = 0;
-      const frag = document.createDocumentFragment();
-      let last = 0;
-      let m: RegExpExecArray | null;
-      while ((m = PATTERN.exec(text)) !== null) {
-        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-        const full = m[0];
-        const style: 'upper' | 'title' | 'lower' =
-          full === full.toUpperCase() ? 'upper' : full[0] === full[0].toUpperCase() ? 'title' : 'lower';
-        const span = document.createElement('span');
-        span.dataset.bfWord = '1';
-        span.textContent = full;
-        targets.push({ node: span, style });
-        frag.appendChild(span);
-        last = m.index + full.length;
-      }
-      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
-      tn.parentNode?.replaceChild(frag, tn);
-    });
-
-    const origTitle = document.title;
-    let profane = el.dataset.defaultProfane === 'true';
-    let wordIdx = 0;
+    let triggerAttached = false;
+    let menuEl: HTMLDivElement | null = null;
+    let triggerBtn: HTMLButtonElement | null = null;
+    let menuButtons: HTMLButtonElement[] = [];
 
     function formatWord(suffix: string, style: 'upper' | 'title' | 'lower') {
       const w = `brain${suffix}`;
@@ -99,8 +62,10 @@ const {
       return w.toLowerCase();
     }
 
-    function apply() {
-      const suffix = profane ? 'fuck' : cleanWords[wordIdx];
+    const origTitle = document.title;
+
+    function apply(suffix: string) {
+      activeSuffix = suffix;
       targets.forEach(({ node, style }) => {
         node.textContent = formatWord(suffix, style);
       });
@@ -109,37 +74,115 @@ const {
           full === full.toUpperCase() ? 'upper' : full[0] === full[0].toUpperCase() ? 'title' : 'lower';
         return formatWord(suffix, style);
       });
-
-      offBtn.classList.toggle('is-active', !profane);
-      onBtn.classList.toggle('is-active', profane);
-      previewEl.textContent = formatWord(suffix, 'title');
-      rollBtn.style.display = profane ? 'none' : '';
+      menuButtons.forEach((b) => {
+        const isCur = b.dataset.suffix === suffix;
+        b.classList.toggle('is-active', isCur);
+        b.setAttribute('aria-checked', isCur ? 'true' : 'false');
+      });
     }
 
-    function pickRandomClean() {
-      if (cleanWords.length <= 1) return;
-      let next = wordIdx;
-      while (next === wordIdx) next = Math.floor(Math.random() * cleanWords.length);
-      wordIdx = next;
+    function setOpen(open: boolean) {
+      if (!menuEl || !triggerBtn) return;
+      menuEl.hidden = !open;
+      triggerBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 
-    offBtn.addEventListener('click', () => {
-      if (!profane) pickRandomClean();
-      profane = false;
-      apply();
+    textNodes.forEach((tn) => {
+      const text = tn.nodeValue || '';
+      const inTitle = Boolean(tn.parentElement?.closest('h1.post-title'));
+      PATTERN.lastIndex = 0;
+      const frag = document.createDocumentFragment();
+      let last = 0;
+      let m: RegExpExecArray | null;
+
+      while ((m = PATTERN.exec(text)) !== null) {
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        const full = m[0];
+        const style: 'upper' | 'title' | 'lower' =
+          full === full.toUpperCase() ? 'upper' : full[0] === full[0].toUpperCase() ? 'title' : 'lower';
+
+        if (inTitle && !triggerAttached) {
+          triggerAttached = true;
+          const wrap = document.createElement('span');
+          wrap.className = 'bf-word-picker';
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'bf-word-trigger';
+          btn.setAttribute('aria-haspopup', 'menu');
+          btn.setAttribute('aria-expanded', 'false');
+          btn.title = 'Choose word variant';
+
+          const labelSpan = document.createElement('span');
+          labelSpan.textContent = full;
+          targets.push({ node: labelSpan, style });
+
+          const caret = document.createElement('span');
+          caret.className = 'bf-word-caret';
+          caret.setAttribute('aria-hidden', 'true');
+          caret.textContent = '\u25be';
+
+          btn.appendChild(labelSpan);
+          btn.appendChild(caret);
+
+          const menu = document.createElement('div');
+          menu.className = 'bf-word-menu';
+          menu.setAttribute('role', 'menu');
+          menu.hidden = true;
+
+          words.forEach((w) => {
+            const opt = document.createElement('button');
+            opt.type = 'button';
+            opt.className = 'bf-word-opt';
+            opt.setAttribute('role', 'menuitemradio');
+            opt.dataset.suffix = w;
+            opt.textContent = formatWord(w, 'title');
+            opt.addEventListener('click', (e) => {
+              e.stopPropagation();
+              apply(w);
+              setOpen(false);
+            });
+            menuButtons.push(opt);
+            menu.appendChild(opt);
+          });
+
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setOpen(menu.hidden);
+          });
+
+          wrap.appendChild(btn);
+          wrap.appendChild(menu);
+          frag.appendChild(wrap);
+          menuEl = menu;
+          triggerBtn = btn;
+        } else {
+          const span = document.createElement('span');
+          span.textContent = full;
+          targets.push({ node: span, style });
+          frag.appendChild(span);
+        }
+
+        last = m.index + full.length;
+      }
+
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      tn.parentNode?.replaceChild(frag, tn);
     });
 
-    onBtn.addEventListener('click', () => {
-      profane = true;
-      apply();
+    document.addEventListener('click', (e) => {
+      if (menuEl && !menuEl.hidden && !menuEl.parentElement?.contains(e.target as Node)) {
+        setOpen(false);
+      }
     });
 
-    rollBtn.addEventListener('click', () => {
-      profane = false;
-      pickRandomClean();
-      apply();
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menuEl && !menuEl.hidden) {
+        setOpen(false);
+        triggerBtn?.focus();
+      }
     });
 
-    apply();
+    apply(activeSuffix);
   });
 </script>

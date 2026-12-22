@@ -663,38 +663,76 @@ blockquote { margin: 18px 0; padding: 2px 0 2px 16px; border-left: 3px solid var
 }
 .bf-out-body.has-out { color: var(--text); }
 
-/* Quiet inline profanity toggle bar */
-.profanity-bar {
+/* Inline title dropdown for Brainf*ck word variants */
+.bf-word-picker {
+  position: relative;
+  display: inline-block;
+}
+.bf-word-trigger {
   display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  margin: 0 0 20px;
-  padding: 6px 11px;
-  background: var(--box-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  font: 0.72rem/1.3 var(--mono);
-  color: var(--muted);
-}
-.profanity-label {
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-size: 0.66rem;
-}
-.profanity-btns { display: inline-flex; gap: 4px; }
-.profanity-current { display: inline-flex; align-items: center; gap: 5px; }
-.profanity-current strong { color: var(--text); font-weight: 500; }
-.profanity-roll {
-  padding: 0 4px;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
+  align-items: baseline;
+  gap: 3px;
+  padding: 0 1px 1px;
+  border: 0;
+  border-bottom: 1.5px dotted var(--link);
   background: none;
-  color: var(--link);
-  font: 0.84rem/1 var(--mono);
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
   cursor: pointer;
 }
-.profanity-roll:hover { color: var(--link-hover); border-color: var(--border); }
+.bf-word-trigger:hover,
+.bf-word-trigger[aria-expanded="true"] {
+  color: var(--link);
+  border-bottom-style: solid;
+}
+.bf-word-caret {
+  font-size: 0.62em;
+  color: var(--muted);
+  vertical-align: 0.08em;
+}
+.bf-word-trigger:hover .bf-word-caret,
+.bf-word-trigger[aria-expanded="true"] .bf-word-caret {
+  color: var(--link);
+}
+.bf-word-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  z-index: 40;
+  min-width: 138px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 14px rgba(29, 38, 34, 0.1);
+}
+.bf-word-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-soft);
+  font: 400 0.78rem/1.3 var(--mono);
+  text-align: left;
+  cursor: pointer;
+}
+.bf-word-opt:hover {
+  background: var(--box-bg);
+  color: var(--text);
+}
+.bf-word-opt.is-active {
+  color: var(--link);
+  font-weight: 600;
+}
+.bf-word-opt.is-active::after {
+  content: "\2022";
+  color: var(--link);
+}
 
 /* Footnotes */
 .footnotes { margin-top: 38px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 0.86rem; color: var(--muted); }
