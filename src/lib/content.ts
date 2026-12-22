@@ -19,6 +19,7 @@ export interface SiteConfig {
 
 export interface Paper {
   title: string;
+  url?: string;
   authors: string;
   venue: string;
   summary: string;

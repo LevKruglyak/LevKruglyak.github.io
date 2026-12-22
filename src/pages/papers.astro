@@ -12,37 +12,52 @@ const { description, items: papers } = getPapers();
       <p class="page-desc" set:html={renderInlineMarkdown(description)} />
     )}
     <ul class="paper-list">
-      {papers.map((paper) => (
-        <li class={paper.image ? 'has-thumb' : undefined}>
-          {paper.image && (
-            <div class="item-thumb">
-              <img src={paper.image} alt={paper.alt || paper.title} loading="lazy" decoding="async" />
-            </div>
-          )}
-          <div>
-            <div class="paper-title">{paper.title}</div>
-            <div class="paper-authors" set:html={renderInlineMarkdown(paper.authors)} />
-            <div class="paper-venue">{paper.venue}</div>
-            {paper.links && paper.links.length > 0 && (
-              <div class="item-links is-under-venue">
-                {paper.links.map((lk, idx) => (
-                  <>
-                    {idx > 0 && <span>/</span>}
-                    <a
-                      href={lk.url}
-                      target={lk.url.startsWith('http') ? '_blank' : undefined}
-                      rel={lk.url.startsWith('http') ? 'noopener' : undefined}
-                    >
-                      {lk.label}
-                    </a>
-                  </>
-                ))}
+      {papers.map((paper) => {
+        const primaryUrl = paper.url || paper.links?.[0]?.url;
+        return (
+          <li class={paper.image ? 'has-thumb' : undefined}>
+            {paper.image && (
+              <div class="item-thumb">
+                <img src={paper.image} alt={paper.alt || paper.title} loading="lazy" decoding="async" />
               </div>
             )}
-            <p class="paper-summary">{paper.summary}</p>
-          </div>
-        </li>
-      ))}
+            <div>
+              <div class="paper-title">
+                {primaryUrl ? (
+                  <a
+                    href={primaryUrl}
+                    target={primaryUrl.startsWith('http') ? '_blank' : undefined}
+                    rel={primaryUrl.startsWith('http') ? 'noopener' : undefined}
+                  >
+                    {paper.title}
+                  </a>
+                ) : (
+                  paper.title
+                )}
+              </div>
+              <div class="paper-authors" set:html={renderInlineMarkdown(paper.authors)} />
+              <div class="paper-venue">{paper.venue}</div>
+              {paper.links && paper.links.length > 0 && (
+                <div class="item-links is-under-venue">
+                  {paper.links.map((lk, idx) => (
+                    <>
+                      {idx > 0 && <span>/</span>}
+                      <a
+                        href={lk.url}
+                        target={lk.url.startsWith('http') ? '_blank' : undefined}
+                        rel={lk.url.startsWith('http') ? 'noopener' : undefined}
+                      >
+                        {lk.label}
+                      </a>
+                    </>
+                  ))}
+                </div>
+              )}
+              <p class="paper-summary">{paper.summary}</p>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   </main>
 </BaseLayout>
