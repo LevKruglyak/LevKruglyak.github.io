@@ -18,7 +18,8 @@ Open **http://localhost:4321/**. Saving any file in `content/` reloads the brows
 - `content/projects.yaml` — Projects list
 - `content/cv.yaml` — CV page
 - `content/gallery.yaml` — 3D art & photography gallery (local `/images/...` or Cloudflare R2 URLs)
-- `content/blog/*.md` or `*.mdx` — Blog posts (`draft: true` hides a post; see `_template.mdx` for LaTeX/MDX examples)
+- `content/blog/*.md` or `*.mdx` — Published blog posts (see `_template.mdx` for LaTeX/MDX examples)
+- `content/blog/drafts/` — Private local drafts (gitignored; visible in `npm run dev` with a `draft` badge, excluded from `npm run build` and never pushed to GitHub). Move a file up to `content/blog/` to publish.
 
 ## Writing a post (Markdown + LaTeX)
 

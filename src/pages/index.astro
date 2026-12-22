@@ -7,7 +7,7 @@ const site = getSiteConfig();
 const aboutEntry = await getEntry('pages', 'about');
 const { Content: AboutContent } = aboutEntry ? await render(aboutEntry) : { Content: null };
 
-const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+const posts = (await getCollection('blog', (p) => !p.data.draft && !p.id.startsWith('drafts/'))).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
 );
 

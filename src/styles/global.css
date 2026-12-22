@@ -227,6 +227,7 @@ a:hover { color: var(--link-hover); text-decoration: underline; }
 .tag-pill[data-tag="backpacking"], .tag-pill[data-color="backpacking"] { background: #e6eee0; color: #3d5b24; }
 .tag-pill[data-tag="3d art"], .tag-pill[data-color="3d art"] { background: #e4ebf0; color: #264860; }
 .tag-pill[data-tag="photography"], .tag-pill[data-color="photography"] { background: #e5eee6; color: #24543d; }
+.tag-pill[data-color="draft"] { background: #f5e9d4; color: #8a5314; border-color: #dec79e; }
 a.tag-pill:hover, button.tag-pill:hover { border-color: currentColor; }
 
 .blog-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 26px; }

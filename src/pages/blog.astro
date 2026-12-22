@@ -2,7 +2,10 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 
-const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+const isDraft = (p: { id: string; data: { draft?: boolean } }) =>
+  Boolean(p.data.draft) || p.id.startsWith('drafts/');
+
+const posts = (await getCollection('blog', (p) => import.meta.env.DEV || !isDraft(p))).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
 );
 
@@ -54,6 +57,7 @@ function formatDate(d: Date) {
           </h2>
           <p class="post-meta">
             <span>{formatDate(post.data.date)}</span>
+            {isDraft(post) && <span class="tag-pill" data-color="draft">draft</span>}
             {post.data.tags.map((tag) => (
               <a
                 class="tag-pill tag-link"

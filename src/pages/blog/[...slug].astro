@@ -3,9 +3,9 @@ import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 export async function getStaticPaths() {
-  const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
-    (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
-  );
+  const posts = (
+    await getCollection('blog', (p) => import.meta.env.DEV || (!p.data.draft && !p.id.startsWith('drafts/')))
+  ).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
   return posts.map((post) => ({
     params: { slug: post.id },
     props: { post },
@@ -14,6 +14,7 @@ export async function getStaticPaths() {
 
 const { post } = Astro.props;
 const { Content } = await render(post);
+const draft = Boolean(post.data.draft) || post.id.startsWith('drafts/');
 
 function formatDate(d: Date) {
   return d.toLocaleDateString('en-US', {
@@ -31,6 +32,7 @@ function formatDate(d: Date) {
       <h1 class="post-title">{post.data.title}</h1>
       <p class="post-meta">
         <span>{formatDate(post.data.date)}</span>
+        {draft && <span class="tag-pill" data-color="draft">draft</span>}
         {post.data.tags.map((tag) => (
           <a
             class="tag-pill tag-link"
