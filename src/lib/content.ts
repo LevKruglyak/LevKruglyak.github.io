@@ -16,7 +16,6 @@ export interface SiteConfig {
   homePhotos?: { image: string; caption?: string; alt: string }[];
   sidebarAbout: string;
   links: LinkItem[];
-  blogroll: LinkItem[];
 }
 
 export interface Paper {

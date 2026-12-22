@@ -82,15 +82,4 @@ const sortedTags = Array.from(tagCounts.entries()).sort((a, b) => a[0].localeCom
       </ul>
     </section>
   )}
-
-  {site.blogroll.length > 0 && (
-    <section>
-      <h2>Blogroll</h2>
-      <ul>
-        {site.blogroll.map((lk) => (
-          <li><a href={lk.url}>{lk.label}</a></li>
-        ))}
-      </ul>
-    </section>
-  )}
 </aside>
