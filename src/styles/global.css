@@ -636,33 +636,37 @@ blockquote { margin: 18px 0; padding: 2px 0 2px 16px; border-left: 3px solid var
   font-weight: 600;
 }
 .bf-term {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 7px 11px;
+  padding: 8px 12px 10px;
   background: #1d2622;
   color: #ece8de;
   border-radius: var(--radius);
-  font-size: 0.78rem;
-  line-height: 1.45;
+  overflow-x: auto;
 }
-.bf-term-prompt {
+.bf-term-head {
+  font-size: 0.65rem;
+  line-height: 1.2;
   color: #7eb8a4;
+  opacity: 0.78;
+  margin-bottom: 5px;
+  letter-spacing: 0.04em;
   user-select: none;
-  flex-shrink: 0;
 }
-.bf-term-text {
-  white-space: pre-wrap;
-  word-break: break-all;
+.bf-term-prompt { margin-right: 4px; }
+.bf-term-body {
+  margin: 0;
+  min-height: 1.35em;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.28;
+  white-space: pre;
 }
 .bf-term-cursor {
   display: inline-block;
   width: 7px;
-  height: 13px;
+  height: 12px;
+  vertical-align: -1px;
   background: #7eb8a4;
   opacity: 0.35;
-  flex-shrink: 0;
 }
 .bf-term-cursor.is-active {
   opacity: 0.9;

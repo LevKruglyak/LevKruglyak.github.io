@@ -2,14 +2,15 @@
 // Reusable interactive Brainf*ck tape machine visualizer.
 // Usage in any .mdx post:
 //   import BrainfuckRunner from '@components/BrainfuckRunner.astro';
-//   <BrainfuckRunner title="Hello World" code="++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++." />
+//   <BrainfuckRunner title="Sierpinski triangle" code="..." tapeSize={10} speed={8000} maxSpeed={20000} />
 
 interface Props {
   title?: string;
   code: string;
   input?: string;
-  tapeSize?: number;
-  speed?: number; // initial steps/sec (1..200)
+  tapeSize?: number;   // visible tape window cells (slides automatically if DP moves further)
+  speed?: number;      // initial steps/sec
+  maxSpeed?: number;   // speed slider maximum
   initialTape?: number[];
 }
 
@@ -19,12 +20,14 @@ const {
   input = '',
   tapeSize = 8,
   speed = 40,
+  maxSpeed = 200,
   initialTape = [],
 } = Astro.props;
 
 const ops = code.replace(/[^+\-<>\[\].,]/g, '');
+const sliderMax = Math.max(maxSpeed, speed);
 
-// Precompute bracket nesting depth at build time for static visual grouping
+// Precompute bracket nesting depth at build time for visual grouping
 const opMeta = (() => {
   const out: { ch: string; idx: number; cls: string }[] = [];
   let depth = 0;
@@ -64,16 +67,23 @@ const opMeta = (() => {
       <button type="button" class="bf-btn" data-bf-reset title="Reset">Reset</button>
       <label class="bf-speed" title="Execution speed">
         <span data-bf-speed-label>{speed}</span>/s
-        <input type="range" min="1" max="200" step="1" value={String(speed)} data-bf-speed />
+        <input
+          type="range"
+          min="1"
+          max={String(sliderMax)}
+          step={sliderMax >= 1000 ? '50' : '1'}
+          value={String(speed)}
+          data-bf-speed
+        />
       </label>
     </div>
   </div>
 
   <div class="bf-stage">
     <div class="bf-tape-wrap">
-      <span class="bf-tape-edge" aria-hidden="true">&hellip;</span>
+      <span class="bf-tape-edge" data-bf-edge-left aria-hidden="true">&hellip;</span>
       <div class="bf-tape" data-bf-tape aria-label="Memory tape"></div>
-      <span class="bf-tape-edge" aria-hidden="true">&hellip;</span>
+      <span class="bf-tape-edge" data-bf-edge-right aria-hidden="true">&hellip;</span>
     </div>
 
     <div class="bf-code" data-bf-code aria-label="Program instructions">
@@ -85,9 +95,10 @@ const opMeta = (() => {
     </div>
 
     <div class="bf-term" aria-label="Program output">
-      <span class="bf-term-prompt" aria-hidden="true">$</span>
-      <span class="bf-term-text" data-bf-output></span>
-      <span class="bf-term-cursor" data-bf-cursor aria-hidden="true"></span>
+      <div class="bf-term-head" aria-hidden="true">
+        <span class="bf-term-prompt">$</span> stdout
+      </div>
+      <pre class="bf-term-body"><span data-bf-output></span><span class="bf-term-cursor" data-bf-cursor aria-hidden="true"></span></pre>
     </div>
   </div>
 
@@ -106,7 +117,7 @@ const opMeta = (() => {
     const el = root as HTMLElement;
     const code = el.dataset.code || '';
     const inputStr = el.dataset.input || '';
-    const minTape = Math.max(4, Number(el.dataset.tapeSize) || 8);
+    const winSize = Math.max(4, Number(el.dataset.tapeSize) || 8);
     let initTape: number[] = [];
     try { initTape = JSON.parse(el.dataset.initialTape || '[]'); } catch {}
 
@@ -116,6 +127,8 @@ const opMeta = (() => {
     const speedInput = el.querySelector('[data-bf-speed]') as HTMLInputElement;
     const speedLabel = el.querySelector('[data-bf-speed-label]');
     const tapeEl = el.querySelector('[data-bf-tape]') as HTMLElement;
+    const edgeLeft = el.querySelector('[data-bf-edge-left]') as HTMLElement;
+    const edgeRight = el.querySelector('[data-bf-edge-right]') as HTMLElement;
     const outputEl = el.querySelector('[data-bf-output]') as HTMLElement;
     const cursorEl = el.querySelector('[data-bf-cursor]') as HTMLElement;
     const stepsEl = el.querySelector('[data-bf-steps]') as HTMLElement;
@@ -186,7 +199,6 @@ const opMeta = (() => {
       }
     }
 
-    // Interactive hover highlighting for bracket groups
     opSpans.forEach((span, idx) => {
       if (code[idx] === '[' || code[idx] === ']') {
         const partner = jumps.get(idx);
@@ -206,7 +218,7 @@ const opMeta = (() => {
 
     function resetState() {
       stop();
-      const len = Math.max(minTape, initTape.length);
+      const len = Math.max(winSize, initTape.length);
       tape = Array.from({ length: len }, (_, i) => (initTape[i] ?? 0) & 0xff);
       dp = 0;
       ip = 0;
@@ -268,20 +280,28 @@ const opMeta = (() => {
     function render(status?: string) {
       updateCodeHighlights();
 
-      tapeEl.innerHTML = tape
-        .map(
-          (v, idx) =>
-            `<div class="bf-cell${idx === dp ? ' is-dp' : ''}">` +
-            `<span class="bf-head">${idx === dp ? '\u25bc' : ''}</span>` +
-            `<span class="bf-cell-val">${v}</span>` +
-            `<span class="bf-cell-chr">${printable(v)}</span>` +
-            `<span class="bf-cell-idx">${idx}</span>` +
-            `</div>`,
-        )
-        .join('');
+      // Sliding window keeps the tape clean even for programs that touch 60+ cells
+      const maxStart = Math.max(0, tape.length - winSize);
+      const start = Math.max(0, Math.min(dp - Math.floor(winSize / 2), maxStart));
+      const end = Math.min(tape.length, start + winSize);
+      if (edgeLeft) edgeLeft.style.opacity = start > 0 ? '1' : '0.35';
+      if (edgeRight) edgeRight.style.opacity = end < tape.length ? '1' : '0.35';
+
+      let cellsHtml = '';
+      for (let idx = start; idx < end; idx++) {
+        const v = tape[idx];
+        cellsHtml +=
+          `<div class="bf-cell${idx === dp ? ' is-dp' : ''}">` +
+          `<span class="bf-head">${idx === dp ? '\u25bc' : ''}</span>` +
+          `<span class="bf-cell-val">${v}</span>` +
+          `<span class="bf-cell-chr">${printable(v)}</span>` +
+          `<span class="bf-cell-idx">${idx}</span>` +
+          `</div>`;
+      }
+      tapeEl.innerHTML = cellsHtml;
 
       outputEl.textContent = output;
-      stepsEl.textContent = String(steps);
+      stepsEl.textContent = steps.toLocaleString();
       ipEl.textContent = String(ip);
       dpEl.textContent = String(dp);
       const st = status || (ip >= code.length ? 'halted' : running ? 'running' : 'paused');
@@ -305,10 +325,11 @@ const opMeta = (() => {
       const dt = Math.min(0.1, (now - lastTick) / 1000);
       lastTick = now;
       const rate = Number(speedInput.value) || 40;
+      const maxPerFrame = Math.max(40, Math.ceil(rate / 25));
       budget += dt * rate;
       let alive = true;
       let count = 0;
-      while (budget >= 1 && alive && count < 40) {
+      while (budget >= 1 && alive && count < maxPerFrame) {
         alive = stepOnce();
         budget -= 1;
         count++;
