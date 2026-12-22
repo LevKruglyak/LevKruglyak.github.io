@@ -7,6 +7,9 @@ import remarkMathBoxes from './src/plugins/remark-math-boxes.mjs';
 
 export default defineConfig({
   site: 'https://levkruglyak.github.io',
+  build: {
+    inlineStylesheets: 'always',
+  },
   integrations: [mdx()],
   markdown: {
     remarkPlugins: [remarkMath, remarkDirective, remarkMathBoxes],
