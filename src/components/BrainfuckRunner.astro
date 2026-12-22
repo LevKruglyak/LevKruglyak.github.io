@@ -24,11 +24,28 @@ const {
 
 const ops = code.replace(/[^+\-<>\[\].,]/g, '');
 
-function opKind(ch: string) {
-  if (ch === '[' || ch === ']') return 'is-loop';
-  if (ch === '.' || ch === ',') return 'is-io';
-  return '';
-}
+// Precompute bracket nesting depth at build time for static visual grouping
+const opMeta = (() => {
+  const out: { ch: string; idx: number; cls: string }[] = [];
+  let depth = 0;
+  for (let i = 0; i < ops.length; i++) {
+    const ch = ops[i];
+    if (ch === '[') {
+      const d = depth % 3;
+      out.push({ ch, idx: i, cls: `bf-op is-bracket is-depth-${d}` });
+      depth++;
+    } else if (ch === ']') {
+      depth = Math.max(0, depth - 1);
+      const d = depth % 3;
+      out.push({ ch, idx: i, cls: `bf-op is-bracket is-depth-${d}` });
+    } else if (ch === '.' || ch === ',') {
+      out.push({ ch, idx: i, cls: 'bf-op is-io' });
+    } else {
+      out.push({ ch, idx: i, cls: 'bf-op' });
+    }
+  }
+  return out;
+})();
 ---
 
 <figure
@@ -60,23 +77,27 @@ function opKind(ch: string) {
     </div>
 
     <div class="bf-code" data-bf-code aria-label="Program instructions">
-      {Array.from(ops).map((ch, idx) => (
-        <span class={`bf-op ${opKind(ch)}${idx === 0 ? ' is-ip' : ''}`} data-op-idx={String(idx)}>{ch}</span>
+      {opMeta.map((op) => (
+        <span class={`${op.cls}${op.idx === 0 ? ' is-ip' : ''}`} data-op-idx={String(op.idx)}>
+          {op.ch}
+        </span>
       ))}
+    </div>
+
+    <div class="bf-term" aria-label="Program output">
+      <span class="bf-term-prompt" aria-hidden="true">$</span>
+      <span class="bf-term-text" data-bf-output></span>
+      <span class="bf-term-cursor" data-bf-cursor aria-hidden="true"></span>
     </div>
   </div>
 
   <div class="bf-footer">
-    <div class="bf-out">
-      <span class="bf-label">out</span>
-      <span class="bf-out-val" data-bf-output>&mdash;</span>
-    </div>
     <div class="bf-stats">
       <span>step <strong data-bf-steps>0</strong></span>
       <span>ip <strong data-bf-ip>0</strong></span>
       <span>dp <strong data-bf-dp>0</strong></span>
-      <span class="bf-status" data-bf-status>ready</span>
     </div>
+    <span class="bf-status" data-bf-status>ready</span>
   </div>
 </figure>
 
@@ -96,21 +117,28 @@ function opKind(ch: string) {
     const speedLabel = el.querySelector('[data-bf-speed-label]');
     const tapeEl = el.querySelector('[data-bf-tape]') as HTMLElement;
     const outputEl = el.querySelector('[data-bf-output]') as HTMLElement;
+    const cursorEl = el.querySelector('[data-bf-cursor]') as HTMLElement;
     const stepsEl = el.querySelector('[data-bf-steps]') as HTMLElement;
     const ipEl = el.querySelector('[data-bf-ip]') as HTMLElement;
     const dpEl = el.querySelector('[data-bf-dp]') as HTMLElement;
     const statusEl = el.querySelector('[data-bf-status]') as HTMLElement;
     const opSpans = Array.from(el.querySelectorAll('.bf-op')) as HTMLElement[];
 
+    // Precompute matching bracket jump table + innermost enclosing loop for every instruction
     const jumps = new Map<number, number>();
+    const enclosing: ([number, number] | null)[] = new Array(code.length).fill(null);
     const stack: number[] = [];
     for (let i = 0; i < code.length; i++) {
-      if (code[i] === '[') stack.push(i);
-      else if (code[i] === ']') {
+      if (code[i] === '[') {
+        stack.push(i);
+      } else if (code[i] === ']') {
         const open = stack.pop();
         if (open !== undefined) {
           jumps.set(open, i);
           jumps.set(i, open);
+          for (let j = open; j <= i; j++) {
+            if (!enclosing[j]) enclosing[j] = [open, i];
+          }
         }
       }
     }
@@ -125,6 +153,56 @@ function opKind(ch: string) {
     let rafId: number | null = null;
     let lastTick = 0;
     let budget = 0;
+
+    let hoverRange: [number, number] | null = null;
+    let activeSpanIndices: number[] = [];
+    let activePairIndices: number[] = [];
+    let lastIp = -1;
+
+    function updateCodeHighlights() {
+      if (lastIp >= 0 && opSpans[lastIp]) opSpans[lastIp].classList.remove('is-ip');
+      for (const i of activeSpanIndices) opSpans[i]?.classList.remove('in-loop');
+      for (const i of activePairIndices) opSpans[i]?.classList.remove('is-pair');
+      activeSpanIndices = [];
+      activePairIndices = [];
+
+      if (ip < opSpans.length && opSpans[ip]) {
+        opSpans[ip].classList.add('is-ip');
+        lastIp = ip;
+      } else {
+        lastIp = -1;
+      }
+
+      const range = hoverRange ?? (ip < code.length ? enclosing[ip] : null);
+      if (range) {
+        const [start, end] = range;
+        for (let i = start; i <= end; i++) {
+          opSpans[i]?.classList.add('in-loop');
+          activeSpanIndices.push(i);
+        }
+        opSpans[start]?.classList.add('is-pair');
+        opSpans[end]?.classList.add('is-pair');
+        activePairIndices.push(start, end);
+      }
+    }
+
+    // Interactive hover highlighting for bracket groups
+    opSpans.forEach((span, idx) => {
+      if (code[idx] === '[' || code[idx] === ']') {
+        const partner = jumps.get(idx);
+        if (partner !== undefined) {
+          const range: [number, number] = idx < partner ? [idx, partner] : [partner, idx];
+          span.addEventListener('mouseenter', () => {
+            hoverRange = range;
+            updateCodeHighlights();
+          });
+          span.addEventListener('mouseleave', () => {
+            hoverRange = null;
+            updateCodeHighlights();
+          });
+        }
+      }
+    });
 
     function resetState() {
       stop();
@@ -187,17 +265,8 @@ function opKind(ch: string) {
       return '\u00b7';
     }
 
-    let lastHighlighted = -1;
     function render(status?: string) {
-      if (lastHighlighted >= 0 && opSpans[lastHighlighted]) {
-        opSpans[lastHighlighted].classList.remove('is-ip');
-      }
-      if (ip < opSpans.length && opSpans[ip]) {
-        opSpans[ip].classList.add('is-ip');
-        lastHighlighted = ip;
-      } else {
-        lastHighlighted = -1;
-      }
+      updateCodeHighlights();
 
       tapeEl.innerHTML = tape
         .map(
@@ -211,14 +280,14 @@ function opKind(ch: string) {
         )
         .join('');
 
-      outputEl.textContent = output.length ? output : '—';
-      outputEl.classList.toggle('has-out', output.length > 0);
+      outputEl.textContent = output;
       stepsEl.textContent = String(steps);
       ipEl.textContent = String(ip);
       dpEl.textContent = String(dp);
       const st = status || (ip >= code.length ? 'halted' : running ? 'running' : 'paused');
       statusEl.textContent = st;
       statusEl.dataset.state = st;
+      cursorEl.classList.toggle('is-active', st === 'running' || st === 'ready');
     }
 
     function stop() {
