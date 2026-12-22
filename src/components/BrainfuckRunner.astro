@@ -1,5 +1,5 @@
 ---
-// Reusable interactive Brainf*ck interpreter & tape visualizer.
+// Reusable interactive Brainf*ck tape machine visualizer.
 // Usage in any .mdx post:
 //   import BrainfuckRunner from '@components/BrainfuckRunner.astro';
 //   <BrainfuckRunner title="Hello World" code="++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++." />
@@ -14,7 +14,7 @@ interface Props {
 }
 
 const {
-  title = 'Interactive: Brainf*ck execution',
+  title = 'Brainf*ck tape machine',
   code,
   input = '',
   tapeSize = 8,
@@ -23,48 +23,62 @@ const {
 } = Astro.props;
 
 const ops = code.replace(/[^+\-<>\[\].,]/g, '');
+
+function opKind(ch: string) {
+  if (ch === '[' || ch === ']') return 'is-loop';
+  if (ch === '.' || ch === ',') return 'is-io';
+  return '';
+}
 ---
 
-<div
-  class="interactive-box"
+<figure
+  class="bf-machine"
   data-bf-runner
   data-code={ops}
   data-input={input}
   data-tape-size={String(tapeSize)}
   data-initial-tape={JSON.stringify(initialTape)}
 >
-  {title && <span class="interactive-title">{title}</span>}
-
-  <div class="interactive-controls">
-    <button type="button" data-bf-play>Play</button>
-    <button type="button" data-bf-step>Step</button>
-    <button type="button" data-bf-reset>Reset</button>
-    <label>
-      Speed <span data-bf-speed-label>{speed}</span>/s
-      <input type="range" min="1" max="200" step="1" value={String(speed)} data-bf-speed />
-    </label>
+  <div class="bf-topbar">
+    <span class="bf-title">{title}</span>
+    <div class="bf-controls">
+      <button type="button" class="bf-btn bf-btn-primary" data-bf-play>Play</button>
+      <button type="button" class="bf-btn" data-bf-step>Step</button>
+      <button type="button" class="bf-btn" data-bf-reset title="Reset">Reset</button>
+      <label class="bf-speed" title="Execution speed">
+        <span data-bf-speed-label>{speed}</span>/s
+        <input type="range" min="1" max="200" step="1" value={String(speed)} data-bf-speed />
+      </label>
+    </div>
   </div>
 
-  <div class="bf-code" data-bf-code aria-label="Program instructions">
-    {Array.from(ops).map((ch, idx) => (
-      <span class={idx === 0 ? 'bf-op is-ip' : 'bf-op'} data-op-idx={String(idx)}>{ch}</span>
-    ))}
+  <div class="bf-stage">
+    <div class="bf-tape-wrap">
+      <span class="bf-tape-edge" aria-hidden="true">&hellip;</span>
+      <div class="bf-tape" data-bf-tape aria-label="Memory tape"></div>
+      <span class="bf-tape-edge" aria-hidden="true">&hellip;</span>
+    </div>
+
+    <div class="bf-code" data-bf-code aria-label="Program instructions">
+      {Array.from(ops).map((ch, idx) => (
+        <span class={`bf-op ${opKind(ch)}${idx === 0 ? ' is-ip' : ''}`} data-op-idx={String(idx)}>{ch}</span>
+      ))}
+    </div>
   </div>
 
-  <div class="bf-tape" data-bf-tape aria-label="Memory tape"></div>
-
-  <div class="bf-output-row">
-    <span class="bf-output-label">Output</span>
-    <span class="bf-output-text" data-bf-output>&nbsp;</span>
+  <div class="bf-footer">
+    <div class="bf-out">
+      <span class="bf-label">out</span>
+      <span class="bf-out-val" data-bf-output>&mdash;</span>
+    </div>
+    <div class="bf-stats">
+      <span>step <strong data-bf-steps>0</strong></span>
+      <span>ip <strong data-bf-ip>0</strong></span>
+      <span>dp <strong data-bf-dp>0</strong></span>
+      <span class="bf-status" data-bf-status>ready</span>
+    </div>
   </div>
-
-  <div class="interactive-readout">
-    <span>Steps: <strong data-bf-steps>0</strong></span>
-    <span>IP: <strong data-bf-ip>0</strong></span>
-    <span>DP: <strong data-bf-dp>0</strong></span>
-    <span>Status: <strong data-bf-status>ready</strong></span>
-  </div>
-</div>
+</figure>
 
 <script>
   document.querySelectorAll('[data-bf-runner]').forEach((root) => {
@@ -88,7 +102,6 @@ const ops = code.replace(/[^+\-<>\[\].,]/g, '');
     const statusEl = el.querySelector('[data-bf-status]') as HTMLElement;
     const opSpans = Array.from(el.querySelectorAll('.bf-op')) as HTMLElement[];
 
-    // Precompute matching bracket jump table
     const jumps = new Map<number, number>();
     const stack: number[] = [];
     for (let i = 0; i < code.length; i++) {
@@ -170,8 +183,8 @@ const ops = code.replace(/[^+\-<>\[\].,]/g, '');
     function printable(b: number): string {
       if (b === 10) return '\\n';
       if (b === 32) return 'spc';
-      if (b >= 33 && b <= 126) return `'${String.fromCharCode(b)}'`;
-      return '·';
+      if (b >= 33 && b <= 126) return String.fromCharCode(b);
+      return '\u00b7';
     }
 
     let lastHighlighted = -1;
@@ -190,22 +203,22 @@ const ops = code.replace(/[^+\-<>\[\].,]/g, '');
         .map(
           (v, idx) =>
             `<div class="bf-cell${idx === dp ? ' is-dp' : ''}">` +
-            `<span class="bf-cell-idx">${idx}</span>` +
+            `<span class="bf-head">${idx === dp ? '\u25bc' : ''}</span>` +
             `<span class="bf-cell-val">${v}</span>` +
             `<span class="bf-cell-chr">${printable(v)}</span>` +
+            `<span class="bf-cell-idx">${idx}</span>` +
             `</div>`,
         )
         .join('');
 
       outputEl.textContent = output.length ? output : '—';
+      outputEl.classList.toggle('has-out', output.length > 0);
       stepsEl.textContent = String(steps);
       ipEl.textContent = String(ip);
       dpEl.textContent = String(dp);
-      if (status) {
-        statusEl.textContent = status;
-      } else {
-        statusEl.textContent = ip >= code.length ? 'halted' : running ? 'running' : 'paused';
-      }
+      const st = status || (ip >= code.length ? 'halted' : running ? 'running' : 'paused');
+      statusEl.textContent = st;
+      statusEl.dataset.state = st;
     }
 
     function stop() {
