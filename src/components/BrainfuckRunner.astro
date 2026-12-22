@@ -78,6 +78,7 @@ for (const line of cleanLines) {
 }
 
 const ops = opsArr.join('');
+const hasInput = ops.includes(',') || input.length > 0;
 ---
 
 <figure
@@ -135,6 +136,21 @@ const ops = opsArr.join('');
     )}</>
   ))}</pre>
 
+  {hasInput && (
+    <label class="bf-io-row bf-in">
+      <span class="bf-out-label">stdin</span>
+      <input
+        type="text"
+        class="bf-in-input"
+        value={input}
+        placeholder="type input..."
+        spellcheck="false"
+        autocomplete="off"
+        data-bf-input
+      />
+    </label>
+  )}
+
   <div class="bf-out" aria-label="Output">
     <span class="bf-out-label">stdout</span>
     <pre class="bf-out-body" data-bf-output>&mdash;</pre>
@@ -145,7 +161,6 @@ const ops = opsArr.join('');
   document.querySelectorAll('[data-bf-runner]').forEach((root) => {
     const el = root as HTMLElement;
     const code = el.dataset.code || '';
-    const inputStr = el.dataset.input || '';
     const minTape = Math.max(4, Number(el.dataset.tapeSize) || 8);
     let initTape: number[] = [];
     try { initTape = JSON.parse(el.dataset.initialTape || '[]'); } catch {}
@@ -155,6 +170,8 @@ const ops = opsArr.join('');
     const resetBtn = el.querySelector('[data-bf-reset]') as HTMLButtonElement;
     const speedInput = el.querySelector('[data-bf-speed]') as HTMLInputElement;
     const speedLabel = el.querySelector('[data-bf-speed-label]');
+    const stdinInput = el.querySelector('[data-bf-input]') as HTMLInputElement | null;
+    const getInput = () => (stdinInput ? stdinInput.value : el.dataset.input || '');
     const tapeEl = el.querySelector('[data-bf-tape]') as HTMLElement;
     const cursorFrame = el.querySelector('[data-bf-cursor-frame]') as HTMLElement;
     const dpEl = el.querySelector('[data-bf-dp]') as HTMLElement;
@@ -303,10 +320,12 @@ const ops = opsArr.join('');
           output += String.fromCharCode(tape[dp]);
           ip++;
           break;
-        case ',':
-          tape[dp] = inIdx < inputStr.length ? inputStr.charCodeAt(inIdx++) & 0xff : 0;
+        case ',': {
+          const inp = getInput();
+          tape[dp] = inIdx < inp.length ? inp.charCodeAt(inIdx++) & 0xff : 0;
           ip++;
           break;
+        }
         case '[':
           ip = tape[dp] === 0 ? (jumps.get(ip) ?? code.length - 1) + 1 : ip + 1;
           break;
@@ -427,6 +446,17 @@ const ops = opsArr.join('');
 
     speedInput.addEventListener('input', () => {
       if (speedLabel) speedLabel.textContent = speedInput.value;
+    });
+
+    stdinInput?.addEventListener('input', () => {
+      if (!running && steps > 0) resetState();
+    });
+    stdinInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        resetState();
+        playBtn.click();
+      }
     });
 
     resetState();
