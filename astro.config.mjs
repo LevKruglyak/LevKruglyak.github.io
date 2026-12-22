@@ -52,7 +52,7 @@ export default defineConfig({
               }
               if (graph.idToModuleMap) {
                 for (const [id, mod] of graph.idToModuleMap) {
-                  if (id.includes(abs) || id.includes('astro:content')) {
+                  if (id.includes(abs)) {
                     graph.invalidateModule(mod);
                   }
                 }
