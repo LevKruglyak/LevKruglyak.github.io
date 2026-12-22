@@ -2,10 +2,7 @@ import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 
 const blog = defineCollection({
-  loader: glob({
-    pattern: import.meta.env.DEV ? '**/*.{md,mdx}' : ['**/*.{md,mdx}', '!drafts/**'],
-    base: './content/blog',
-  }),
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './content/blog' }),
   schema: z.object({
     title: z.string(),
     date: z.coerce.date(),
