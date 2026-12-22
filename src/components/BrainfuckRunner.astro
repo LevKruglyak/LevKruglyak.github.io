@@ -1,0 +1,273 @@
+---
+// Reusable interactive Brainf*ck interpreter & tape visualizer.
+// Usage in any .mdx post:
+//   import BrainfuckRunner from '@components/BrainfuckRunner.astro';
+//   <BrainfuckRunner title="Hello World" code="++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++." />
+
+interface Props {
+  title?: string;
+  code: string;
+  input?: string;
+  tapeSize?: number;
+  speed?: number; // initial steps/sec (1..200)
+  initialTape?: number[];
+}
+
+const {
+  title = 'Interactive: Brainf*ck execution',
+  code,
+  input = '',
+  tapeSize = 8,
+  speed = 40,
+  initialTape = [],
+} = Astro.props;
+
+const ops = code.replace(/[^+\-<>\[\].,]/g, '');
+---
+
+<div
+  class="interactive-box"
+  data-bf-runner
+  data-code={ops}
+  data-input={input}
+  data-tape-size={String(tapeSize)}
+  data-initial-tape={JSON.stringify(initialTape)}
+>
+  {title && <span class="interactive-title">{title}</span>}
+
+  <div class="interactive-controls">
+    <button type="button" data-bf-play>Play</button>
+    <button type="button" data-bf-step>Step</button>
+    <button type="button" data-bf-reset>Reset</button>
+    <label>
+      Speed <span data-bf-speed-label>{speed}</span>/s
+      <input type="range" min="1" max="200" step="1" value={String(speed)} data-bf-speed />
+    </label>
+  </div>
+
+  <div class="bf-code" data-bf-code aria-label="Program instructions">
+    {Array.from(ops).map((ch, idx) => (
+      <span class={idx === 0 ? 'bf-op is-ip' : 'bf-op'} data-op-idx={String(idx)}>{ch}</span>
+    ))}
+  </div>
+
+  <div class="bf-tape" data-bf-tape aria-label="Memory tape"></div>
+
+  <div class="bf-output-row">
+    <span class="bf-output-label">Output</span>
+    <span class="bf-output-text" data-bf-output>&nbsp;</span>
+  </div>
+
+  <div class="interactive-readout">
+    <span>Steps: <strong data-bf-steps>0</strong></span>
+    <span>IP: <strong data-bf-ip>0</strong></span>
+    <span>DP: <strong data-bf-dp>0</strong></span>
+    <span>Status: <strong data-bf-status>ready</strong></span>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('[data-bf-runner]').forEach((root) => {
+    const el = root as HTMLElement;
+    const code = el.dataset.code || '';
+    const inputStr = el.dataset.input || '';
+    const minTape = Math.max(4, Number(el.dataset.tapeSize) || 8);
+    let initTape: number[] = [];
+    try { initTape = JSON.parse(el.dataset.initialTape || '[]'); } catch {}
+
+    const playBtn = el.querySelector('[data-bf-play]') as HTMLButtonElement;
+    const stepBtn = el.querySelector('[data-bf-step]') as HTMLButtonElement;
+    const resetBtn = el.querySelector('[data-bf-reset]') as HTMLButtonElement;
+    const speedInput = el.querySelector('[data-bf-speed]') as HTMLInputElement;
+    const speedLabel = el.querySelector('[data-bf-speed-label]');
+    const tapeEl = el.querySelector('[data-bf-tape]') as HTMLElement;
+    const outputEl = el.querySelector('[data-bf-output]') as HTMLElement;
+    const stepsEl = el.querySelector('[data-bf-steps]') as HTMLElement;
+    const ipEl = el.querySelector('[data-bf-ip]') as HTMLElement;
+    const dpEl = el.querySelector('[data-bf-dp]') as HTMLElement;
+    const statusEl = el.querySelector('[data-bf-status]') as HTMLElement;
+    const opSpans = Array.from(el.querySelectorAll('.bf-op')) as HTMLElement[];
+
+    // Precompute matching bracket jump table
+    const jumps = new Map<number, number>();
+    const stack: number[] = [];
+    for (let i = 0; i < code.length; i++) {
+      if (code[i] === '[') stack.push(i);
+      else if (code[i] === ']') {
+        const open = stack.pop();
+        if (open !== undefined) {
+          jumps.set(open, i);
+          jumps.set(i, open);
+        }
+      }
+    }
+
+    let tape: number[] = [];
+    let dp = 0;
+    let ip = 0;
+    let inIdx = 0;
+    let steps = 0;
+    let output = '';
+    let running = false;
+    let rafId: number | null = null;
+    let lastTick = 0;
+    let budget = 0;
+
+    function resetState() {
+      stop();
+      const len = Math.max(minTape, initTape.length);
+      tape = Array.from({ length: len }, (_, i) => (initTape[i] ?? 0) & 0xff);
+      dp = 0;
+      ip = 0;
+      inIdx = 0;
+      steps = 0;
+      output = '';
+      render('ready');
+    }
+
+    function stepOnce(): boolean {
+      if (ip >= code.length) return false;
+      const op = code[ip];
+      switch (op) {
+        case '>':
+          dp++;
+          if (dp >= tape.length) tape.push(0);
+          ip++;
+          break;
+        case '<':
+          if (dp > 0) dp--;
+          ip++;
+          break;
+        case '+':
+          tape[dp] = (tape[dp] + 1) & 0xff;
+          ip++;
+          break;
+        case '-':
+          tape[dp] = (tape[dp] - 1) & 0xff;
+          ip++;
+          break;
+        case '.':
+          output += String.fromCharCode(tape[dp]);
+          ip++;
+          break;
+        case ',':
+          tape[dp] = inIdx < inputStr.length ? inputStr.charCodeAt(inIdx++) & 0xff : 0;
+          ip++;
+          break;
+        case '[':
+          ip = tape[dp] === 0 ? (jumps.get(ip) ?? code.length - 1) + 1 : ip + 1;
+          break;
+        case ']':
+          ip = tape[dp] !== 0 ? (jumps.get(ip) ?? 0) + 1 : ip + 1;
+          break;
+        default:
+          ip++;
+      }
+      steps++;
+      return ip < code.length;
+    }
+
+    function printable(b: number): string {
+      if (b === 10) return '\\n';
+      if (b === 32) return 'spc';
+      if (b >= 33 && b <= 126) return `'${String.fromCharCode(b)}'`;
+      return '·';
+    }
+
+    let lastHighlighted = -1;
+    function render(status?: string) {
+      if (lastHighlighted >= 0 && opSpans[lastHighlighted]) {
+        opSpans[lastHighlighted].classList.remove('is-ip');
+      }
+      if (ip < opSpans.length && opSpans[ip]) {
+        opSpans[ip].classList.add('is-ip');
+        lastHighlighted = ip;
+      } else {
+        lastHighlighted = -1;
+      }
+
+      tapeEl.innerHTML = tape
+        .map(
+          (v, idx) =>
+            `<div class="bf-cell${idx === dp ? ' is-dp' : ''}">` +
+            `<span class="bf-cell-idx">${idx}</span>` +
+            `<span class="bf-cell-val">${v}</span>` +
+            `<span class="bf-cell-chr">${printable(v)}</span>` +
+            `</div>`,
+        )
+        .join('');
+
+      outputEl.textContent = output.length ? output : '—';
+      stepsEl.textContent = String(steps);
+      ipEl.textContent = String(ip);
+      dpEl.textContent = String(dp);
+      if (status) {
+        statusEl.textContent = status;
+      } else {
+        statusEl.textContent = ip >= code.length ? 'halted' : running ? 'running' : 'paused';
+      }
+    }
+
+    function stop() {
+      running = false;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      playBtn.textContent = 'Play';
+      playBtn.classList.remove('is-active');
+    }
+
+    function loop(now: number) {
+      if (!running) return;
+      const dt = Math.min(0.1, (now - lastTick) / 1000);
+      lastTick = now;
+      const rate = Number(speedInput.value) || 40;
+      budget += dt * rate;
+      let alive = true;
+      let count = 0;
+      while (budget >= 1 && alive && count < 40) {
+        alive = stepOnce();
+        budget -= 1;
+        count++;
+      }
+      if (!alive) {
+        stop();
+        render('halted');
+        return;
+      }
+      render('running');
+      rafId = requestAnimationFrame(loop);
+    }
+
+    playBtn.addEventListener('click', () => {
+      if (running) {
+        stop();
+        render('paused');
+        return;
+      }
+      if (ip >= code.length) resetState();
+      running = true;
+      playBtn.textContent = 'Pause';
+      playBtn.classList.add('is-active');
+      lastTick = performance.now();
+      budget = 1;
+      rafId = requestAnimationFrame(loop);
+    });
+
+    stepBtn.addEventListener('click', () => {
+      if (running) stop();
+      if (ip >= code.length) resetState();
+      stepOnce();
+      render(ip >= code.length ? 'halted' : 'paused');
+    });
+
+    resetBtn.addEventListener('click', resetState);
+
+    speedInput.addEventListener('input', () => {
+      if (speedLabel) speedLabel.textContent = speedInput.value;
+    });
+
+    resetState();
+  });
+</script>
