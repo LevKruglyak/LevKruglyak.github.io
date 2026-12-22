@@ -533,30 +533,33 @@ blockquote { margin: 18px 0; padding: 2px 0 2px 16px; border-left: 3px solid var
   padding: 12px 14px 14px;
 }
 .bf-tape-section {
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 .bf-tape-meta {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 10px;
-  margin-bottom: 5px;
+  margin-bottom: 11px;
   font-size: 0.68rem;
   color: var(--muted);
 }
 .bf-tape-cur strong { color: var(--text); font-weight: 600; }
 .bf-tape-chr { color: var(--link); margin-left: 3px; }
+.bf-tape-shell {
+  position: relative;
+}
 .bf-tape {
   display: flex;
   width: 100%;
-  height: 30px;
+  height: 28px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--bg);
 }
 .bf-tape.is-dense {
-  height: 22px;
+  height: 20px;
 }
 .bf-hm-cell {
   flex: 1 1 0;
@@ -569,12 +572,26 @@ blockquote { margin: 18px 0; padding: 2px 0 2px 16px; border-left: 3px solid var
   font-size: 0.72rem;
   line-height: 1;
   overflow: hidden;
-  position: relative;
 }
 .bf-hm-cell:last-child { border-right: 0; }
-.bf-hm-cell.is-dp {
-  box-shadow: inset 0 0 0 2px #b84a2d;
-  z-index: 1;
+.bf-cursor-frame {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  pointer-events: none;
+  border: 1.5px solid #b84a2d;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(244, 241, 234, 0.85);
+  z-index: 2;
+}
+.bf-cursor-pip {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.6rem;
+  line-height: 1;
+  color: #b84a2d;
 }
 .bf-hm-val { font-weight: 600; }
 .bf-hm-ch { font-size: 0.64rem; opacity: 0.85; }
@@ -594,16 +611,34 @@ blockquote { margin: 18px 0; padding: 2px 0 2px 16px; border-left: 3px solid var
   border: 1px solid rgba(29, 38, 34, 0.2);
 }
 .bf-code {
-  padding: 8px 10px;
+  padding: 8px 11px;
   background: var(--code-bg);
   border: 1px solid var(--border-light);
   border-radius: var(--radius);
-  font-size: 0.79rem;
-  line-height: 1.72;
+  font-size: 0.78rem;
+  line-height: 1.58;
   letter-spacing: 0.02em;
-  word-break: break-all;
   color: var(--text-soft);
   margin-bottom: 10px;
+  overflow-x: auto;
+}
+.bf-line {
+  display: flex;
+  align-items: stretch;
+  white-space: pre;
+}
+.bf-guide {
+  display: inline-block;
+  width: 14px;
+  flex-shrink: 0;
+  border-left: 1.5px solid rgba(31, 92, 77, 0.28);
+  margin-left: 4px;
+}
+.bf-guide.is-depth-1 { border-left-color: rgba(36, 87, 138, 0.28); }
+.bf-guide.is-depth-2 { border-left-color: rgba(117, 64, 127, 0.28); }
+.bf-line-ops {
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 .bf-op {
   display: inline-block;

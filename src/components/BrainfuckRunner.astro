@@ -1,5 +1,6 @@
 ---
-// Reusable interactive Brainf*ck tape machine visualizer (compact heatmap tape).
+// Reusable interactive Brainf*ck tape machine visualizer.
+// Features: compact byte heatmap tape with external cursor, hierarchical loop tree, mini terminal.
 // Usage in any .mdx post:
 //   import BrainfuckRunner from '@components/BrainfuckRunner.astro';
 //   <BrainfuckRunner title="Hello World" code="..." tapeSize={7} speed={65} />
@@ -27,27 +28,90 @@ const {
 const ops = code.replace(/[^+\-<>\[\].,]/g, '');
 const sliderMax = Math.max(maxSpeed, speed);
 
-// Precompute bracket nesting depth at build time for visual grouping
-const opMeta = (() => {
-  const out: { ch: string; idx: number; cls: string }[] = [];
-  let depth = 0;
+// Build hierarchical indented lines from the Brainf*ck loop tree at build time.
+// Short leaf loops (no nested `[` and <= 22 ops) stay inline; compound loops indent with depth guides.
+interface OpToken {
+  ch: string;
+  idx: number;
+  cls: string;
+  spaceBefore?: boolean;
+}
+interface CodeLine {
+  indent: number;
+  tokens: OpToken[];
+}
+
+const codeLines: CodeLine[] = (() => {
+  const jumps = new Map<number, number>();
+  const st: number[] = [];
+  for (let i = 0; i < ops.length; i++) {
+    if (ops[i] === '[') st.push(i);
+    else if (ops[i] === ']') {
+      const o = st.pop();
+      if (o !== undefined) {
+        jumps.set(o, i);
+        jumps.set(i, o);
+      }
+    }
+  }
+
+  function isBlock(openIdx: number): boolean {
+    const closeIdx = jumps.get(openIdx);
+    if (closeIdx === undefined) return false;
+    if (closeIdx - openIdx > 22) return true;
+    for (let j = openIdx + 1; j < closeIdx; j++) {
+      if (ops[j] === '[') return true;
+    }
+    return false;
+  }
+
+  const lines: CodeLine[] = [];
+  let cur: CodeLine = { indent: 0, tokens: [] };
+  const flush = (nextIndent: number) => {
+    if (cur.tokens.length > 0) lines.push(cur);
+    cur = { indent: nextIndent, tokens: [] };
+  };
+
+  let blockDepth = 0;
+  let bracketDepth = 0;
+  const blockStack: boolean[] = [];
+
   for (let i = 0; i < ops.length; i++) {
     const ch = ops[i];
     if (ch === '[') {
-      const d = depth % 3;
-      out.push({ ch, idx: i, cls: `bf-op is-bracket is-depth-${d}` });
-      depth++;
+      const d = bracketDepth % 3;
+      bracketDepth++;
+      const tok: OpToken = { ch, idx: i, cls: `bf-op is-bracket is-depth-${d}` };
+      if (isBlock(i)) {
+        if (cur.tokens.length > 0) tok.spaceBefore = true;
+        cur.tokens.push(tok);
+        blockDepth++;
+        blockStack.push(true);
+        flush(blockDepth);
+      } else {
+        blockStack.push(false);
+        cur.tokens.push(tok);
+      }
     } else if (ch === ']') {
-      depth = Math.max(0, depth - 1);
-      const d = depth % 3;
-      out.push({ ch, idx: i, cls: `bf-op is-bracket is-depth-${d}` });
-    } else if (ch === '.' || ch === ',') {
-      out.push({ ch, idx: i, cls: 'bf-op is-io' });
+      bracketDepth = Math.max(0, bracketDepth - 1);
+      const d = bracketDepth % 3;
+      const tok: OpToken = { ch, idx: i, cls: `bf-op is-bracket is-depth-${d}` };
+      const wasBlock = blockStack.pop();
+      if (wasBlock) {
+        flush(Math.max(0, blockDepth - 1));
+        blockDepth = Math.max(0, blockDepth - 1);
+        lines.push({ indent: blockDepth, tokens: [tok] });
+        cur = { indent: blockDepth, tokens: [] };
+      } else {
+        cur.tokens.push(tok);
+      }
     } else {
-      out.push({ ch, idx: i, cls: 'bf-op' });
+      const cls = ch === '.' || ch === ',' ? 'bf-op is-io' : 'bf-op';
+      cur.tokens.push({ ch, idx: i, cls });
     }
   }
-  return out;
+  flush(blockDepth);
+  return lines;
 })();
 ---
 
@@ -88,14 +152,31 @@ const opMeta = (() => {
           <span class="bf-tape-chr" data-bf-chr></span>
         </span>
       </div>
-      <div class="bf-tape" data-bf-tape aria-label="Memory tape heatmap"></div>
+      <div class="bf-tape-shell">
+        <div class="bf-tape" data-bf-tape aria-label="Memory tape heatmap"></div>
+        <div class="bf-cursor-frame" data-bf-cursor-frame aria-hidden="true">
+          <span class="bf-cursor-pip">&#9662;</span>
+        </div>
+      </div>
     </div>
 
-    <div class="bf-code" data-bf-code aria-label="Program instructions">
-      {opMeta.map((op) => (
-        <span class={`${op.cls}${op.idx === 0 ? ' is-ip' : ''}`} data-op-idx={String(op.idx)}>
-          {op.ch}
-        </span>
+    <div class="bf-code is-tree" data-bf-code aria-label="Program instructions">
+      {codeLines.map((line) => (
+        <div class="bf-line">
+          {Array.from({ length: line.indent }).map((_, g) => (
+            <span class={`bf-guide is-depth-${g % 3}`} aria-hidden="true" />
+          ))}
+          <span class="bf-line-ops">
+            {line.tokens.map((op) => (
+              <>
+                {op.spaceBefore && ' '}
+                <span class={`${op.cls}${op.idx === 0 ? ' is-ip' : ''}`} data-op-idx={String(op.idx)}>
+                  {op.ch}
+                </span>
+              </>
+            ))}
+          </span>
+        </div>
       ))}
     </div>
 
@@ -136,6 +217,7 @@ const opMeta = (() => {
     const speedInput = el.querySelector('[data-bf-speed]') as HTMLInputElement;
     const speedLabel = el.querySelector('[data-bf-speed-label]');
     const tapeEl = el.querySelector('[data-bf-tape]') as HTMLElement;
+    const cursorFrame = el.querySelector('[data-bf-cursor-frame]') as HTMLElement;
     const cellsCountEl = el.querySelector('[data-bf-cells-count]') as HTMLElement;
     const dpEl = el.querySelector('[data-bf-dp]') as HTMLElement;
     const valEl = el.querySelector('[data-bf-val]') as HTMLElement;
@@ -145,9 +227,15 @@ const opMeta = (() => {
     const stepsEl = el.querySelector('[data-bf-steps]') as HTMLElement;
     const ipEl = el.querySelector('[data-bf-ip]') as HTMLElement;
     const statusEl = el.querySelector('[data-bf-status]') as HTMLElement;
-    const opSpans = Array.from(el.querySelectorAll('.bf-op')) as HTMLElement[];
 
-    // Precompute matching bracket jump table + innermost enclosing loop for every instruction
+    // Index op spans by original instruction index (DOM order matches instruction order)
+    const opSpans: HTMLElement[] = new Array(code.length);
+    el.querySelectorAll('.bf-op').forEach((node) => {
+      const span = node as HTMLElement;
+      const idx = Number(span.dataset.opIdx);
+      if (!Number.isNaN(idx)) opSpans[idx] = span;
+    });
+
     const jumps = new Map<number, number>();
     const enclosing: ([number, number] | null)[] = new Array(code.length).fill(null);
     const stack: number[] = [];
@@ -210,6 +298,7 @@ const opMeta = (() => {
     }
 
     opSpans.forEach((span, idx) => {
+      if (!span) return;
       if (code[idx] === '[' || code[idx] === ']') {
         const partner = jumps.get(idx);
         if (partner !== undefined) {
@@ -229,14 +318,12 @@ const opMeta = (() => {
     function heatStyle(v: number): { bg: string; fg: string } {
       if (v === 0) return { bg: '#faf8f3', fg: '#8b948e' };
       if (v <= 127) {
-        // Sqrt ramp so small values (1..10) pop cleanly from 0 while ASCII (32..126) glows deep pine
         const t = Math.sqrt(v / 127);
         const r = Math.round(220 + (31 - 220) * t);
         const g = Math.round(235 + (92 - 235) * t);
         const b = Math.round(227 + (77 - 227) * t);
         return { bg: `rgb(${r},${g},${b})`, fg: t > 0.56 ? '#f4f1ea' : '#1d2622' };
       }
-      // High / wrapped signed-negative bytes (128..255): warm terracotta to rust
       const t = (v - 128) / 127;
       const r = Math.round(232 + (184 - 232) * t);
       const g = Math.round(182 + (74 - 182) * t);
@@ -308,7 +395,6 @@ const opMeta = (() => {
     function render(status?: string) {
       updateCodeHighlights();
 
-      // Show entire tape up to 96 cells as a compact heatmap (slides only if > 96 cells)
       const maxWin = 96;
       const maxStart = Math.max(0, tape.length - maxWin);
       const start = tape.length > maxWin ? Math.max(0, Math.min(dp - Math.floor(maxWin / 2), maxStart)) : 0;
@@ -331,10 +417,16 @@ const opMeta = (() => {
             ? `<span class="bf-hm-val">${v}</span>`
             : '';
         cellsHtml +=
-          `<div class="bf-hm-cell${idx === dp ? ' is-dp' : ''}" ` +
-          `style="background:${bg};color:${fg}" title="${tip}">${inner}</div>`;
+          `<div class="bf-hm-cell" style="background:${bg};color:${fg}" title="${tip}">${inner}</div>`;
       }
       tapeEl.innerHTML = cellsHtml;
+
+      // Position external cursor frame cleanly around the active cell without obscuring its fill
+      if (cursorFrame && count > 0) {
+        const rel = dp - start;
+        cursorFrame.style.left = `${(rel / count) * 100}%`;
+        cursorFrame.style.width = `${(1 / count) * 100}%`;
+      }
 
       const curVal = tape[dp] ?? 0;
       const curCh = printable(curVal);
