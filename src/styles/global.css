@@ -407,6 +407,49 @@ pre.astro-code code { background: none; padding: 0; font-size: inherit; font-fam
 
 blockquote { margin: 18px 0; padding: 2px 0 2px 16px; border-left: 3px solid var(--border); color: var(--muted); }
 
+hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 28px 0;
+}
+
+/* Academic booktabs-style Markdown tables */
+.content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 22px 0;
+  font-size: 0.92rem;
+  border-block: 1.5px solid var(--text);
+}
+.content th,
+.content td {
+  padding: 7px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-light);
+}
+.content thead th {
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+  background: var(--box-bg);
+}
+.content tbody tr:last-child td { border-bottom: 0; }
+
+/* Collapsible <details> blocks */
+.content details {
+  margin: 18px 0;
+  padding: 9px 14px;
+  background: var(--box-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.content details summary {
+  cursor: pointer;
+  font: 500 0.82rem/1.4 var(--mono);
+  color: var(--link);
+}
+.content details[open] summary { margin-bottom: 10px; }
+.content details > :last-child { margin-bottom: 0; }
+
 /* Boxed Theorems, Lemmas, Proofs & Numbered Equations */
 .math-env {
   margin: 22px 0;
