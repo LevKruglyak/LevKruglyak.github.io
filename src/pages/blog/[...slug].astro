@@ -13,8 +13,10 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
 const draft = Boolean(post.data.draft) || post.id.startsWith('drafts/');
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const showToc = toc.length >= 2;
 
 function formatDate(d: Date) {
   return d.toLocaleDateString('en-US', {
@@ -27,24 +29,86 @@ function formatDate(d: Date) {
 ---
 
 <BaseLayout title={post.data.title} current="blog">
-  <main class="content">
-    <article class="post">
-      <h1 class="post-title">{post.data.title}</h1>
-      <p class="post-meta">
-        <span>{formatDate(post.data.date)}</span>
-        {draft && <span class="tag-pill" data-color="draft">draft</span>}
-        {post.data.tags.map((tag) => (
-          <a
-            class="tag-pill tag-link"
-            href={`/blog#tag=${encodeURIComponent(tag)}`}
-            data-color={tag.toLowerCase()}
-          >
-            {tag}
-          </a>
-        ))}
-      </p>
-      <Content />
-    </article>
-    <p class="read-more"><a href="/blog">&larr; Back to all posts</a></p>
-  </main>
+  <div class={showToc ? 'post-layout has-toc' : 'post-layout'}>
+    <main class="content">
+      <article class="post">
+        <h1 class="post-title">{post.data.title}</h1>
+        <p class="post-meta">
+          <span>{formatDate(post.data.date)}</span>
+          {draft && <span class="tag-pill" data-color="draft">draft</span>}
+          {post.data.tags.map((tag) => (
+            <a
+              class="tag-pill tag-link"
+              href={`/blog#tag=${encodeURIComponent(tag)}`}
+              data-color={tag.toLowerCase()}
+            >
+              {tag}
+            </a>
+          ))}
+        </p>
+
+        {showToc && (
+          <details class="toc-mobile">
+            <summary>Contents</summary>
+            <ol class="toc-list">
+              {toc.map((h) => (
+                <li class={h.depth === 3 ? 'is-sub' : undefined}>
+                  <a href={`#${h.slug}`}>{h.text}</a>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
+
+        <Content />
+      </article>
+      <p class="read-more"><a href="/blog">&larr; Back to all posts</a></p>
+    </main>
+
+    {showToc && (
+      <aside class="post-toc" aria-label="Table of contents">
+        <div class="toc-title">Contents</div>
+        <ol class="toc-list">
+          {toc.map((h) => (
+            <li class={h.depth === 3 ? 'is-sub' : undefined}>
+              <a href={`#${h.slug}`} data-toc-link={h.slug}>{h.text}</a>
+            </li>
+          ))}
+        </ol>
+      </aside>
+    )}
+  </div>
+
+  {showToc && (
+    <script>
+      const links = Array.from(document.querySelectorAll('[data-toc-link]')) as HTMLAnchorElement[];
+      const targets = links
+        .map((a) => document.getElementById(a.dataset.tocLink || ''))
+        .filter((el): el is HTMLElement => Boolean(el));
+
+      function setActive(id: string) {
+        links.forEach((a) => a.classList.toggle('is-active', a.dataset.tocLink === id));
+      }
+
+      if (targets.length) {
+        setActive(targets[0].id);
+
+        const update = () => {
+          const offset = 96;
+          let activeId = targets[0].id;
+          for (const el of targets) {
+            if (el.getBoundingClientRect().top <= offset) {
+              activeId = el.id;
+            } else {
+              break;
+            }
+          }
+          setActive(activeId);
+        };
+
+        window.addEventListener('scroll', update, { passive: true });
+        update();
+      }
+    </script>
+  )}
 </BaseLayout>

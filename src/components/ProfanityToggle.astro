@@ -24,7 +24,11 @@ const {
 <script>
   document.querySelectorAll('[data-profanity-config]').forEach((cfg) => {
     const el = cfg as HTMLElement;
-    const scope = el.closest('article.post') || document.querySelector('main.content') || document.body;
+    const scope =
+      el.closest('.post-layout') ||
+      el.closest('article.post') ||
+      document.querySelector('main.content') ||
+      document.body;
     let words = ['f*ck', 'fuck', 'fudge', 'fluff', 'frick', 'fork', 'fizz'];
     try {
       const parsed = JSON.parse(el.dataset.words || '[]');
