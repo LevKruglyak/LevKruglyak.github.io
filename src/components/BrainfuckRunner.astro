@@ -137,7 +137,7 @@ const hasInput = ops.includes(',') || input.length > 0;
   ))}</pre>
 
   {hasInput && (
-    <label class="bf-io-row bf-in">
+    <div class="bf-io-row bf-in" data-bf-in-row>
       <span class="bf-out-label">stdin</span>
       <input
         type="text"
@@ -148,7 +148,8 @@ const hasInput = ops.includes(',') || input.length > 0;
         autocomplete="off"
         data-bf-input
       />
-    </label>
+      <div class="bf-in-view" data-bf-input-view hidden title="Click to edit stdin"></div>
+    </div>
   )}
 
   <div class="bf-out" aria-label="Output">
@@ -171,6 +172,7 @@ const hasInput = ops.includes(',') || input.length > 0;
     const speedInput = el.querySelector('[data-bf-speed]') as HTMLInputElement;
     const speedLabel = el.querySelector('[data-bf-speed-label]');
     const stdinInput = el.querySelector('[data-bf-input]') as HTMLInputElement | null;
+    const stdinView = el.querySelector('[data-bf-input-view]') as HTMLElement | null;
     const getInput = () => (stdinInput ? stdinInput.value : el.dataset.input || '');
     const tapeEl = el.querySelector('[data-bf-tape]') as HTMLElement;
     const cursorFrame = el.querySelector('[data-bf-cursor-frame]') as HTMLElement;
@@ -283,6 +285,32 @@ const hasInput = ops.includes(',') || input.length > 0;
       return '';
     }
 
+    let lastReadEof = false;
+
+    function escHtml(s: string): string {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function renderStdin() {
+      if (!stdinInput || !stdinView) return;
+      const showCursorView = steps > 0 || running;
+      stdinInput.hidden = showCursorView;
+      stdinView.hidden = !showCursorView;
+      if (!showCursorView) return;
+
+      const inp = getInput();
+      const consumed = inp.slice(0, inIdx);
+      const nextChar = inIdx < inp.length ? inp[inIdx] : '';
+      const rest = inIdx < inp.length ? inp.slice(inIdx + 1) : '';
+      const atEof = inIdx >= inp.length;
+
+      stdinView.innerHTML =
+        (consumed ? `<span class="bf-in-consumed">${escHtml(consumed)}</span>` : '') +
+        (nextChar ? `<span class="bf-in-cursor">${escHtml(nextChar)}</span>` : '') +
+        (rest ? `<span class="bf-in-rest">${escHtml(rest)}</span>` : '') +
+        `<span class="bf-in-eof${atEof ? ' is-at-eof' : ''}${lastReadEof ? ' is-read' : ''}">EOF</span>`;
+    }
+
     function resetState() {
       stop();
       const len = Math.max(minTape, initTape.length);
@@ -290,6 +318,7 @@ const hasInput = ops.includes(',') || input.length > 0;
       dp = 0;
       ip = 0;
       inIdx = 0;
+      lastReadEof = false;
       steps = 0;
       output = '';
       render('ready');
@@ -322,7 +351,13 @@ const hasInput = ops.includes(',') || input.length > 0;
           break;
         case ',': {
           const inp = getInput();
-          tape[dp] = inIdx < inp.length ? inp.charCodeAt(inIdx++) & 0xff : 0;
+          if (inIdx < inp.length) {
+            tape[dp] = inp.charCodeAt(inIdx++) & 0xff;
+            lastReadEof = false;
+          } else {
+            tape[dp] = 0;
+            lastReadEof = true;
+          }
           ip++;
           break;
         }
@@ -381,6 +416,7 @@ const hasInput = ops.includes(',') || input.length > 0;
 
       outputEl.textContent = output.length ? output : '—';
       outputEl.classList.toggle('has-out', output.length > 0);
+      renderStdin();
       stepsEl.textContent = steps.toLocaleString();
       const st = status || (ip >= code.length ? 'halted' : running ? 'running' : 'paused');
       statusEl.textContent = st;
@@ -457,6 +493,10 @@ const hasInput = ops.includes(',') || input.length > 0;
         resetState();
         playBtn.click();
       }
+    });
+    stdinView?.addEventListener('click', () => {
+      resetState();
+      stdinInput?.focus();
     });
 
     resetState();
