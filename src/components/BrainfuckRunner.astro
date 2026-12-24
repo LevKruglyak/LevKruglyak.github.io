@@ -1,6 +1,7 @@
 ---
 // Reusable interactive Brainf*ck tape machine — styled in Alpine Serif.
 // Preserves author line breaks, indentation, and `#` comments (ignored by interpreter).
+// Set `fast={true}` for heavy programs (e.g. Mandelbrot) to use the optimizing IR (RLE + zero + scan + mul loops).
 
 interface Props {
   title?: string;
@@ -10,6 +11,7 @@ interface Props {
   speed?: number;
   maxSpeed?: number;
   initialTape?: number[];
+  fast?: boolean;
 }
 
 const {
@@ -20,6 +22,7 @@ const {
   speed = 40,
   maxSpeed = 200,
   initialTape = [],
+  fast = false,
 } = Astro.props;
 
 const sliderMax = Math.max(maxSpeed, speed);
@@ -79,6 +82,8 @@ for (const line of cleanLines) {
 
 const ops = opsArr.join('');
 const hasInput = ops.includes(',') || input.length > 0;
+const isLargeCode = ops.length > 800;
+const rawSourcePreview = cleanLines.join('\n');
 ---
 
 <figure
@@ -88,24 +93,27 @@ const hasInput = ops.includes(',') || input.length > 0;
   data-input={input}
   data-tape-size={String(tapeSize)}
   data-initial-tape={JSON.stringify(initialTape)}
+  data-fast={fast ? 'true' : 'false'}
 >
   <div class="bf-topbar">
     <span class="bf-title">{title}</span>
     <div class="bf-controls">
       <button type="button" class="bf-btn bf-btn-primary" data-bf-play>Play</button>
-      <button type="button" class="bf-btn" data-bf-step>Step</button>
+      {!fast && <button type="button" class="bf-btn" data-bf-step>Step</button>}
       <button type="button" class="bf-btn" data-bf-reset>Reset</button>
-      <label class="bf-speed">
-        <span data-bf-speed-label>{speed}</span>/s
-        <input
-          type="range"
-          min="1"
-          max={String(sliderMax)}
-          step={sliderMax >= 1000 ? '50' : '1'}
-          value={String(speed)}
-          data-bf-speed
-        />
-      </label>
+      {!fast && (
+        <label class="bf-speed">
+          <span data-bf-speed-label>{speed}</span>/s
+          <input
+            type="range"
+            min="1"
+            max={String(sliderMax)}
+            step={sliderMax >= 1000 ? '50' : '1'}
+            value={String(speed)}
+            data-bf-speed
+          />
+        </label>
+      )}
     </div>
   </div>
 
@@ -119,22 +127,29 @@ const hasInput = ops.includes(',') || input.length > 0;
     <div class="bf-tape-meta">
       <span>cell[<strong data-bf-dp>0</strong>] = <strong data-bf-val>0</strong> <span class="bf-tape-chr" data-bf-chr></span></span>
       <span class="bf-stats">
-        step <strong data-bf-steps>0</strong> &middot; <span class="bf-status" data-bf-status>ready</span>
+        {fast ? 'ir ops' : 'step'} <strong data-bf-steps>0</strong> &middot; <span class="bf-status" data-bf-status>ready</span>
       </span>
     </div>
   </div>
 
-  <pre class="bf-code" data-bf-code aria-label="Program">{renderedLines.map((segs, li) => (
-    <>{li > 0 && '\n'}{segs.map((s) =>
-      s.kind === 'op' ? (
-        <span class={`${s.cls}${s.opIdx === 0 ? ' is-ip' : ''}`} data-op-idx={String(s.opIdx)}>{s.text}</span>
-      ) : s.kind === 'comment' ? (
-        <span class="bf-comment">{s.text}</span>
-      ) : (
-        s.text
-      )
-    )}</>
-  ))}</pre>
+  {isLargeCode ? (
+    <details class="bf-code-details">
+      <summary>Source ({ops.length.toLocaleString()} ops{fast ? ', optimizing IR' : ''})</summary>
+      <pre class="bf-code bf-code-scroll">{rawSourcePreview}</pre>
+    </details>
+  ) : (
+    <pre class="bf-code" data-bf-code aria-label="Program">{renderedLines.map((segs, li) => (
+      <>{li > 0 && '\n'}{segs.map((s) =>
+        s.kind === 'op' ? (
+          <span class={`${s.cls}${s.opIdx === 0 ? ' is-ip' : ''}`} data-op-idx={String(s.opIdx)}>{s.text}</span>
+        ) : s.kind === 'comment' ? (
+          <span class="bf-comment">{s.text}</span>
+        ) : (
+          s.text
+        )
+      )}</>
+    ))}</pre>
+  )}
 
   {hasInput && (
     <div class="bf-io-row bf-in" data-bf-in-row>
@@ -154,26 +169,124 @@ const hasInput = ops.includes(',') || input.length > 0;
 
   <div class="bf-out" aria-label="Output">
     <span class="bf-out-label">stdout</span>
-    <pre class="bf-out-body" data-bf-output>&mdash;</pre>
+    <pre class={fast ? 'bf-out-body is-dense-out' : 'bf-out-body'} data-bf-output>&mdash;</pre>
   </div>
 </figure>
 
 <script>
+  // Optimizing IR compiler for fast={true} mode (RLE + zero + stride scan + affine mul/copy loops)
+  type IrIns =
+    | { op: 'add'; a: number }
+    | { op: 'mov'; a: number }
+    | { op: 'zero' }
+    | { op: 'scan'; a: number }
+    | { op: 'mul'; pairs: [number, number][] }
+    | { op: '.' }
+    | { op: ',' }
+    | { op: '['; j: number }
+    | { op: ']'; j: number };
+
+  function compileFastIr(code: string): IrIns[] {
+    const rle: [string, number][] = [];
+    for (let i = 0; i < code.length; ) {
+      const c = code[i];
+      if (c === '+' || c === '-') {
+        let d = 0;
+        while (i < code.length && (code[i] === '+' || code[i] === '-')) {
+          d += code[i] === '+' ? 1 : -1;
+          i++;
+        }
+        if (d !== 0) rle.push(['add', d]);
+      } else if (c === '>' || c === '<') {
+        let d = 0;
+        while (i < code.length && (code[i] === '>' || code[i] === '<')) {
+          d += code[i] === '>' ? 1 : -1;
+          i++;
+        }
+        if (d !== 0) rle.push(['mov', d]);
+      } else {
+        rle.push([c, 0]);
+        i++;
+      }
+    }
+
+    const ir: IrIns[] = [];
+    for (let i = 0; i < rle.length; i++) {
+      if (rle[i][0] === '[') {
+        let j = i + 1;
+        let simple = true;
+        let netMove = 0;
+        const deltas = new Map<number, number>();
+        while (j < rle.length && rle[j][0] !== ']') {
+          const [op, a] = rle[j];
+          if (op === '[' || op === '.' || op === ',') {
+            simple = false;
+            break;
+          }
+          if (op === 'mov') netMove += a;
+          else if (op === 'add') deltas.set(netMove, (deltas.get(netMove) || 0) + a);
+          j++;
+        }
+        if (simple && j < rle.length && rle[j][0] === ']') {
+          if (deltas.size === 0 && netMove !== 0) {
+            ir.push({ op: 'scan', a: netMove });
+            i = j;
+            continue;
+          }
+          if (netMove === 0 && (deltas.get(0) === -1 || deltas.get(0) === 1)) {
+            const sign = deltas.get(0) === -1 ? 1 : -1;
+            deltas.delete(0);
+            if (deltas.size === 0) {
+              ir.push({ op: 'zero' });
+              i = j;
+              continue;
+            }
+            const pairs: [number, number][] = Array.from(deltas.entries()).map(([off, k]) => [off, k * sign]);
+            ir.push({ op: 'mul', pairs });
+            i = j;
+            continue;
+          }
+        }
+      }
+      const [op, a] = rle[i];
+      if (op === 'add') ir.push({ op: 'add', a });
+      else if (op === 'mov') ir.push({ op: 'mov', a });
+      else if (op === '.') ir.push({ op: '.' });
+      else if (op === ',') ir.push({ op: ',' });
+      else if (op === '[') ir.push({ op: '[', j: 0 });
+      else if (op === ']') ir.push({ op: ']', j: 0 });
+    }
+
+    const st: number[] = [];
+    for (let i = 0; i < ir.length; i++) {
+      const ins = ir[i];
+      if (ins.op === '[') st.push(i);
+      else if (ins.op === ']') {
+        const o = st.pop();
+        if (o !== undefined) {
+          (ir[o] as { op: '['; j: number }).j = i;
+          ins.j = o;
+        }
+      }
+    }
+    return ir;
+  }
+
   document.querySelectorAll('[data-bf-runner]').forEach((root) => {
     const el = root as HTMLElement;
     const code = el.dataset.code || '';
+    const isFast = el.dataset.fast === 'true';
     const minTape = Math.max(4, Number(el.dataset.tapeSize) || 8);
     let initTape: number[] = [];
     try { initTape = JSON.parse(el.dataset.initialTape || '[]'); } catch {}
 
     const playBtn = el.querySelector('[data-bf-play]') as HTMLButtonElement;
-    const stepBtn = el.querySelector('[data-bf-step]') as HTMLButtonElement;
+    const stepBtn = el.querySelector('[data-bf-step]') as HTMLButtonElement | null;
     const resetBtn = el.querySelector('[data-bf-reset]') as HTMLButtonElement;
-    const speedInput = el.querySelector('[data-bf-speed]') as HTMLInputElement;
+    const speedInput = el.querySelector('[data-bf-speed]') as HTMLInputElement | null;
     const speedLabel = el.querySelector('[data-bf-speed-label]');
     const stdinInput = el.querySelector('[data-bf-input]') as HTMLInputElement | null;
     const stdinView = el.querySelector('[data-bf-input-view]') as HTMLElement | null;
-    const getInput = () => (stdinInput ? stdinInput.value : el.dataset.input || '');
     const tapeEl = el.querySelector('[data-bf-tape]') as HTMLElement;
     const cursorFrame = el.querySelector('[data-bf-cursor-frame]') as HTMLElement;
     const dpEl = el.querySelector('[data-bf-dp]') as HTMLElement;
@@ -182,16 +295,19 @@ const hasInput = ops.includes(',') || input.length > 0;
     const outputEl = el.querySelector('[data-bf-output]') as HTMLElement;
     const stepsEl = el.querySelector('[data-bf-steps]') as HTMLElement;
     const statusEl = el.querySelector('[data-bf-status]') as HTMLElement;
+    const getInput = () => (stdinInput ? stdinInput.value : el.dataset.input || '');
 
-    const opSpans: HTMLElement[] = new Array(code.length);
+    // Source highlighting only for non-collapsed code blocks
+    const opSpans: HTMLElement[] = [];
     el.querySelectorAll('.bf-op').forEach((node) => {
       const span = node as HTMLElement;
       const idx = Number(span.dataset.opIdx);
       if (!Number.isNaN(idx)) opSpans[idx] = span;
     });
+    const hasCodeSpans = opSpans.length > 0;
 
     const jumps = new Map<number, number>();
-    const enclosing: ([number, number] | null)[] = new Array(code.length).fill(null);
+    const enclosing: ([number, number] | null)[] = hasCodeSpans ? new Array(code.length).fill(null) : [];
     const stack: number[] = [];
     for (let i = 0; i < code.length; i++) {
       if (code[i] === '[') {
@@ -201,17 +317,23 @@ const hasInput = ops.includes(',') || input.length > 0;
         if (open !== undefined) {
           jumps.set(open, i);
           jumps.set(i, open);
-          for (let j = open; j <= i; j++) {
-            if (!enclosing[j]) enclosing[j] = [open, i];
+          if (hasCodeSpans) {
+            for (let j = open; j <= i; j++) {
+              if (!enclosing[j]) enclosing[j] = [open, i];
+            }
           }
         }
       }
     }
 
-    let tape: number[] = [];
+    const fastIr: IrIns[] | null = isFast ? compileFastIr(code) : null;
+
+    let tape: number[] | Uint8Array = [];
+    let tapeLen = minTape;
     let dp = 0;
     let ip = 0;
     let inIdx = 0;
+    let lastReadEof = false;
     let steps = 0;
     let output = '';
     let running = false;
@@ -225,6 +347,7 @@ const hasInput = ops.includes(',') || input.length > 0;
     let lastIp = -1;
 
     function updateCodeHighlights() {
+      if (!hasCodeSpans) return;
       if (lastIp >= 0 && opSpans[lastIp]) opSpans[lastIp].classList.remove('is-ip');
       for (const i of activeSpanIndices) opSpans[i]?.classList.remove('in-loop');
       for (const i of activePairIndices) opSpans[i]?.classList.remove('is-pair');
@@ -251,23 +374,25 @@ const hasInput = ops.includes(',') || input.length > 0;
       }
     }
 
-    opSpans.forEach((span, idx) => {
-      if (!span) return;
-      if (code[idx] === '[' || code[idx] === ']') {
-        const partner = jumps.get(idx);
-        if (partner !== undefined) {
-          const range: [number, number] = idx < partner ? [idx, partner] : [partner, idx];
-          span.addEventListener('mouseenter', () => {
-            hoverRange = range;
-            updateCodeHighlights();
-          });
-          span.addEventListener('mouseleave', () => {
-            hoverRange = null;
-            updateCodeHighlights();
-          });
+    if (hasCodeSpans) {
+      opSpans.forEach((span, idx) => {
+        if (!span) return;
+        if (code[idx] === '[' || code[idx] === ']') {
+          const partner = jumps.get(idx);
+          if (partner !== undefined) {
+            const range: [number, number] = idx < partner ? [idx, partner] : [partner, idx];
+            span.addEventListener('mouseenter', () => {
+              hoverRange = range;
+              updateCodeHighlights();
+            });
+            span.addEventListener('mouseleave', () => {
+              hoverRange = null;
+              updateCodeHighlights();
+            });
+          }
         }
-      }
-    });
+      });
+    }
 
     function heatStyle(v: number): { bg: string; fg: string } {
       if (v === 0) return { bg: '#faf8f3', fg: '#8b948e' };
@@ -284,8 +409,6 @@ const hasInput = ops.includes(',') || input.length > 0;
       if (b >= 33 && b <= 126) return `'${String.fromCharCode(b)}'`;
       return '';
     }
-
-    let lastReadEof = false;
 
     function escHtml(s: string): string {
       return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -311,10 +434,20 @@ const hasInput = ops.includes(',') || input.length > 0;
         `<span class="bf-in-eof${atEof ? ' is-at-eof' : ''}${lastReadEof ? ' is-read' : ''}">EOF</span>`;
     }
 
+    function isDone(): boolean {
+      return fastIr ? ip >= fastIr.length : ip >= code.length;
+    }
+
     function resetState() {
       stop();
-      const len = Math.max(minTape, initTape.length);
-      tape = Array.from({ length: len }, (_, i) => (initTape[i] ?? 0) & 0xff);
+      tapeLen = Math.max(minTape, initTape.length);
+      if (isFast) {
+        const buf = new Uint8Array(4096);
+        for (let i = 0; i < initTape.length; i++) buf[i] = initTape[i] & 0xff;
+        tape = buf;
+      } else {
+        tape = Array.from({ length: tapeLen }, (_, i) => (initTape[i] ?? 0) & 0xff);
+      }
       dp = 0;
       ip = 0;
       inIdx = 0;
@@ -326,11 +459,15 @@ const hasInput = ops.includes(',') || input.length > 0;
 
     function stepOnce(): boolean {
       if (ip >= code.length) return false;
+      const tArr = tape as number[];
       const op = code[ip];
       switch (op) {
         case '>':
           dp++;
-          if (dp >= tape.length) tape.push(0);
+          if (dp >= tArr.length) {
+            tArr.push(0);
+            tapeLen = tArr.length;
+          }
           ip++;
           break;
         case '<':
@@ -338,34 +475,34 @@ const hasInput = ops.includes(',') || input.length > 0;
           ip++;
           break;
         case '+':
-          tape[dp] = (tape[dp] + 1) & 0xff;
+          tArr[dp] = (tArr[dp] + 1) & 0xff;
           ip++;
           break;
         case '-':
-          tape[dp] = (tape[dp] - 1) & 0xff;
+          tArr[dp] = (tArr[dp] - 1) & 0xff;
           ip++;
           break;
         case '.':
-          output += String.fromCharCode(tape[dp]);
+          output += String.fromCharCode(tArr[dp]);
           ip++;
           break;
         case ',': {
           const inp = getInput();
           if (inIdx < inp.length) {
-            tape[dp] = inp.charCodeAt(inIdx++) & 0xff;
+            tArr[dp] = inp.charCodeAt(inIdx++) & 0xff;
             lastReadEof = false;
           } else {
-            tape[dp] = 0;
+            tArr[dp] = 0;
             lastReadEof = true;
           }
           ip++;
           break;
         }
         case '[':
-          ip = tape[dp] === 0 ? (jumps.get(ip) ?? code.length - 1) + 1 : ip + 1;
+          ip = tArr[dp] === 0 ? (jumps.get(ip) ?? code.length - 1) + 1 : ip + 1;
           break;
         case ']':
-          ip = tape[dp] !== 0 ? (jumps.get(ip) ?? 0) + 1 : ip + 1;
+          ip = tArr[dp] !== 0 ? (jumps.get(ip) ?? 0) + 1 : ip + 1;
           break;
         default:
           ip++;
@@ -374,13 +511,106 @@ const hasInput = ops.includes(',') || input.length > 0;
       return ip < code.length;
     }
 
+    function runFastSlice(budgetMs: number): boolean {
+      if (!fastIr) return false;
+      const buf = tape as Uint8Array;
+      const ir = fastIr;
+      const len = ir.length;
+      const deadline = performance.now() + budgetMs;
+      let pc = ip;
+      let p = dp;
+      let count = 0;
+
+      while (pc < len) {
+        const ins = ir[pc];
+        switch (ins.op) {
+          case 'add':
+            buf[p] = (buf[p] + ins.a) & 255;
+            pc++;
+            break;
+          case 'mov':
+            p += ins.a;
+            if (p < 0) p = 0;
+            if (p >= tapeLen) tapeLen = p + 1;
+            pc++;
+            break;
+          case 'zero':
+            buf[p] = 0;
+            pc++;
+            break;
+          case 'scan': {
+            const s = ins.a;
+            while (buf[p] !== 0) {
+              p += s;
+              if (p < 0) { p = 0; break; }
+            }
+            if (p >= tapeLen) tapeLen = p + 1;
+            pc++;
+            break;
+          }
+          case 'mul': {
+            const v = buf[p];
+            if (v !== 0) {
+              const pairs = ins.pairs;
+              for (let k = 0; k < pairs.length; k++) {
+                const idx = p + pairs[k][0];
+                if (idx >= 0) {
+                  buf[idx] = (buf[idx] + v * pairs[k][1]) & 255;
+                  if (idx >= tapeLen) tapeLen = idx + 1;
+                }
+              }
+              buf[p] = 0;
+            }
+            pc++;
+            break;
+          }
+          case '.':
+            output += String.fromCharCode(buf[p]);
+            pc++;
+            break;
+          case ',': {
+            const inp = getInput();
+            if (inIdx < inp.length) {
+              buf[p] = inp.charCodeAt(inIdx++) & 255;
+              lastReadEof = false;
+            } else {
+              buf[p] = 0;
+              lastReadEof = true;
+            }
+            pc++;
+            break;
+          }
+          case '[':
+            pc = buf[p] === 0 ? ins.j + 1 : pc + 1;
+            break;
+          case ']':
+            pc = buf[p] !== 0 ? ins.j + 1 : pc + 1;
+            break;
+        }
+        count++;
+        if ((count & 0x3fff) === 0 && performance.now() >= deadline) break;
+      }
+
+      ip = pc;
+      dp = p;
+      steps += count;
+      return pc < len;
+    }
+
+    function fmtSteps(n: number): string {
+      if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+      if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+      return n.toLocaleString();
+    }
+
     function render(status?: string) {
       updateCodeHighlights();
 
       const maxWin = 96;
-      const maxStart = Math.max(0, tape.length - maxWin);
-      const start = tape.length > maxWin ? Math.max(0, Math.min(dp - Math.floor(maxWin / 2), maxStart)) : 0;
-      const end = Math.min(tape.length, start + maxWin);
+      const curLen = Math.min(tapeLen, tape.length);
+      const maxStart = Math.max(0, curLen - maxWin);
+      const start = curLen > maxWin ? Math.max(0, Math.min(dp - Math.floor(maxWin / 2), maxStart)) : 0;
+      const end = Math.min(curLen, start + maxWin);
       const count = end - start;
       const showNums = count <= 22;
       const showChars = count <= 10;
@@ -389,7 +619,7 @@ const hasInput = ops.includes(',') || input.length > 0;
 
       let cellsHtml = '';
       for (let idx = start; idx < end; idx++) {
-        const v = tape[idx];
+        const v = tape[idx] ?? 0;
         const { bg, fg } = heatStyle(v);
         const ch = printable(v);
         const tip = ch ? `cell ${idx}: ${v} (${ch})` : `cell ${idx}: ${v}`;
@@ -417,8 +647,8 @@ const hasInput = ops.includes(',') || input.length > 0;
       outputEl.textContent = output.length ? output : '—';
       outputEl.classList.toggle('has-out', output.length > 0);
       renderStdin();
-      stepsEl.textContent = steps.toLocaleString();
-      const st = status || (ip >= code.length ? 'halted' : running ? 'running' : 'paused');
+      stepsEl.textContent = isFast ? fmtSteps(steps) : steps.toLocaleString();
+      const st = status || (isDone() ? 'halted' : running ? 'running' : 'paused');
       statusEl.textContent = st;
       statusEl.dataset.state = st;
     }
@@ -435,17 +665,21 @@ const hasInput = ops.includes(',') || input.length > 0;
 
     function loop(now: number) {
       if (!running) return;
-      const dt = Math.min(0.1, (now - lastTick) / 1000);
-      lastTick = now;
-      const rate = Number(speedInput.value) || 40;
-      const maxPerFrame = Math.max(40, Math.ceil(rate / 25));
-      budget += dt * rate;
       let alive = true;
-      let count = 0;
-      while (budget >= 1 && alive && count < maxPerFrame) {
-        alive = stepOnce();
-        budget -= 1;
-        count++;
+      if (isFast) {
+        alive = runFastSlice(11);
+      } else {
+        const dt = Math.min(0.1, (now - lastTick) / 1000);
+        lastTick = now;
+        const rate = Number(speedInput?.value) || 40;
+        const maxPerFrame = Math.max(40, Math.ceil(rate / 25));
+        budget += dt * rate;
+        let count = 0;
+        while (budget >= 1 && alive && count < maxPerFrame) {
+          alive = stepOnce();
+          budget -= 1;
+          count++;
+        }
       }
       if (!alive) {
         stop();
@@ -462,7 +696,7 @@ const hasInput = ops.includes(',') || input.length > 0;
         render('paused');
         return;
       }
-      if (ip >= code.length) resetState();
+      if (isDone()) resetState();
       running = true;
       playBtn.textContent = 'Pause';
       playBtn.classList.add('is-active');
@@ -471,17 +705,17 @@ const hasInput = ops.includes(',') || input.length > 0;
       rafId = requestAnimationFrame(loop);
     });
 
-    stepBtn.addEventListener('click', () => {
+    stepBtn?.addEventListener('click', () => {
       if (running) stop();
-      if (ip >= code.length) resetState();
+      if (isDone()) resetState();
       stepOnce();
-      render(ip >= code.length ? 'halted' : 'paused');
+      render(isDone() ? 'halted' : 'paused');
     });
 
     resetBtn.addEventListener('click', resetState);
 
-    speedInput.addEventListener('input', () => {
-      if (speedLabel) speedLabel.textContent = speedInput.value;
+    speedInput?.addEventListener('input', () => {
+      if (speedLabel && speedInput) speedLabel.textContent = speedInput.value;
     });
 
     stdinInput?.addEventListener('input', () => {

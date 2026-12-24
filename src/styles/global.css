@@ -696,6 +696,24 @@ hr {
   overflow-x: auto;
   white-space: pre;
 }
+.bf-code-details {
+  margin: 0 0 8px !important;
+  padding: 6px 10px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--border-light) !important;
+}
+.bf-code-details summary {
+  font-size: 0.72rem !important;
+  color: var(--muted) !important;
+}
+.bf-code-scroll {
+  max-height: 190px;
+  overflow: auto;
+  margin: 6px 0 0;
+  border: 0;
+  padding: 4px 0 0;
+  font-size: 0.7rem;
+}
 .bf-comment { color: var(--muted); font-style: italic; }
 .bf-op { display: inline-block; border-radius: 2px; }
 .bf-op.is-bracket { color: var(--link); font-weight: 600; cursor: pointer; }
@@ -799,6 +817,10 @@ hr {
   line-height: 1.28;
   color: var(--muted);
   white-space: pre;
+}
+.bf-out-body.is-dense-out {
+  font-size: 0.5rem;
+  line-height: 1.08;
 }
 .bf-out-body.has-out { color: var(--text); }
 
